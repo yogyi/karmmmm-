@@ -64,3 +64,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Local seed CSVs (PII — never commit)
+scripts/data/
