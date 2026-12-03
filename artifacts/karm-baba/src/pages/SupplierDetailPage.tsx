@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { CheckCircle, ChevronLeft, MapPin, Users, Clock, Star, Send, Award, Package, TrendingUp, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
@@ -8,10 +9,15 @@ import { ProductImage } from "@/components/ProductImage";
 export function SupplierDetailPage({ params }: { params: { id: string } }) {
   const [, navigate] = useLocation();
   const supplierId = Number(params.id);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const { data: supplier, isLoading, isError, isFetched, refetch } = useGetSupplier(supplierId, { query: { enabled: !!supplierId } as any });
   const { data: productsData } = useListProducts({ supplierId }, { query: { enabled: !!supplierId } as any });
   const { data: reviews } = useListReviews({ supplierId }, { query: { enabled: !!supplierId } as any });
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [supplier?.logoUrl]);
 
   if (isLoading) {
     return (
@@ -107,8 +113,13 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
           <div className="flex flex-col sm:flex-row items-start gap-5">
             {/* Logo */}
             <div className="w-28 h-28 rounded-2xl bg-white border-4 border-white shadow-xl overflow-hidden flex-shrink-0">
-              {supplier.logoUrl ? (
-                <img src={supplier.logoUrl} alt={supplier.companyName} className="w-full h-full object-cover" />
+              {supplier.logoUrl && !logoFailed ? (
+                <img
+                  src={supplier.logoUrl}
+                  alt={supplier.companyName}
+                  className="w-full h-full object-cover"
+                  onError={() => setLogoFailed(true)}
+                />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-primary/20 to-orange-100 flex items-center justify-center">
                   <span className="text-4xl font-heading font-black text-primary">{supplier.companyName[0]}</span>

@@ -105,20 +105,16 @@ const BIO_TEMPLATES = [
     `Export-ready supplier of ${products.join(", ")}. ${c} operates from ${loc} and has been fulfilling wholesale orders for ${yrs} years.`,
 ];
 
-const COVER_POOL = [
-  "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=70",
-  "https://images.unsplash.com/photo-1553413077-190dd305871c?auto=format&fit=crop&w=1200&q=70",
-  "https://images.unsplash.com/photo-1566576721346-d4a3b4eaeb55?auto=format&fit=crop&w=1200&q=70",
-  "https://images.unsplash.com/photo-1578574577315-3fceb0c54394?auto=format&fit=crop&w=1200&q=70",
-  "https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?auto=format&fit=crop&w=1200&q=70",
-  "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1200&q=70",
-  "https://images.unsplash.com/photo-1504917597107-ca18aa1c3497?auto=format&fit=crop&w=1200&q=70",
-  "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=1200&q=70",
-];
-
-const LOGO_BG = [
-  "FF7A00", "0F766E", "1D4ED8", "B45309", "7C3AED", "BE123C",
-  "0369A1", "15803D", "C2410C", "4F46E5", "0E7490", "A16207",
+/** DiceBear styles — seed by supplier id so every DP is visually unique. */
+const LOGO_STYLES = [
+  "shapes",
+  "identicon",
+  "rings",
+  "icons",
+  "notionists",
+  "thumbs",
+  "bottts-neutral",
+  "glass",
 ];
 
 function hash(str) {
@@ -140,16 +136,21 @@ function productsFor(company, country) {
   return pick(DEFAULT_PRODUCTS, hash(company));
 }
 
-function logoUrl(company, id) {
-  const bg = pick(LOGO_BG, hash(company + id));
-  const name = encodeURIComponent(company.slice(0, 40));
-  // Unique DP per company — initials style, different colours
-  return `https://ui-avatars.com/api/?name=${name}&background=${bg}&color=fff&size=256&bold=true&format=png`;
+function logoUrl(_company, id) {
+  // Seed MUST include unique id — name-only initials looked identical across sellers.
+  const style = pick(LOGO_STYLES, id);
+  const seed = encodeURIComponent(`kb-supplier-${id}`);
+  return `https://api.dicebear.com/9.x/${style}/png?seed=${seed}&size=256`;
+}
+
+function coverUrlFor(id) {
+  // Unique cover per supplier (picsum seed = id)
+  return `https://picsum.photos/seed/kb-cover-${id}/1200/480`;
 }
 
 function avatarUrl(person, id) {
-  const seed = encodeURIComponent(`${person || "seller"}-${id}`);
-  return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}&size=128`;
+  const seed = encodeURIComponent(`kb-user-${id}-${person || "seller"}`);
+  return `https://api.dicebear.com/9.x/avataaars/png?seed=${seed}&size=128`;
 }
 
 function reviewerName(h) {
@@ -204,7 +205,7 @@ async function main() {
     const responseRate = 72 + (h % 27); // 72–98
     const certs = pick(CERT_POOLS, h >> 5);
     const logo = logoUrl(s.companyName, s.id);
-    const cover = pick(COVER_POOL, h >> 6);
+    const cover = coverUrlFor(s.id);
 
     // 1–5 reviews, varied
     const reviewN = 1 + (h % 5);

@@ -1,3 +1,4 @@
+import * as React from "react";
 import { ArrowRight, BadgeCheck, MapPin, Package } from "lucide-react";
 import { StarRating } from "@/components/StarRating";
 import {
@@ -35,6 +36,12 @@ export function SupplierCard({
   const productsLabel = formatProductCount(supplier.productCount);
   const gradient = FALLBACK_GRADIENTS[index % FALLBACK_GRADIENTS.length];
   const initial = (supplier.companyName?.trim()?.[0] || "?").toUpperCase();
+  const [logoFailed, setLogoFailed] = React.useState(false);
+  React.useEffect(() => {
+    setLogoFailed(false);
+  }, [supplier.logoUrl]);
+
+  const showLogo = Boolean(supplier.logoUrl) && !logoFailed;
 
   return (
     <button
@@ -55,11 +62,12 @@ export function SupplierCard({
           aria-hidden
         />
         <div className="relative flex items-start gap-3.5">
-          {supplier.logoUrl ? (
+          {showLogo ? (
             <img
-              src={supplier.logoUrl}
+              src={supplier.logoUrl!}
               alt=""
               className="w-14 h-14 rounded-2xl object-cover flex-shrink-0 border-2 border-white shadow-md bg-white ring-1 ring-secondary/10"
+              onError={() => setLogoFailed(true)}
             />
           ) : (
             <div

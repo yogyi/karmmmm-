@@ -38,6 +38,41 @@ const avatarGradients = [
   "from-indigo-500 to-blue-400",
 ];
 
+function SupplierLogo({
+  logoUrl,
+  companyName,
+  gradient,
+}: {
+  logoUrl?: string | null;
+  companyName: string;
+  gradient: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [logoUrl]);
+  const show = Boolean(logoUrl) && !failed;
+  if (show) {
+    return (
+      <img
+        src={logoUrl!}
+        alt=""
+        className="w-12 h-12 rounded-xl object-cover flex-shrink-0 border-2 border-white shadow-md bg-white"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <div
+      className={`w-12 h-12 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center flex-shrink-0 shadow-md border-2 border-white`}
+    >
+      <span className="text-lg font-bold text-white">
+        {(companyName?.trim()?.[0] || "?").toUpperCase()}
+      </span>
+    </div>
+  );
+}
+
 export function SuppliersPage() {
   const [, navigate] = useLocation();
   const searchString = useSearch();
@@ -275,21 +310,11 @@ export function SuppliersPage() {
 
                 <div className="p-4 sm:p-5 flex-1 flex flex-col">
                   <div className="flex items-start gap-3 mb-3 -mt-8 relative z-[1]">
-                    {supplier.logoUrl ? (
-                      <img
-                        src={supplier.logoUrl}
-                        alt=""
-                        className="w-12 h-12 rounded-xl object-cover flex-shrink-0 border-2 border-white shadow-md bg-white"
-                      />
-                    ) : (
-                      <div
-                        className={`w-12 h-12 rounded-xl bg-gradient-to-br ${avatarGradients[i % avatarGradients.length]} flex items-center justify-center flex-shrink-0 shadow-md border-2 border-white`}
-                      >
-                        <span className="text-lg font-bold text-white">
-                          {supplier.companyName[0]}
-                        </span>
-                      </div>
-                    )}
+                    <SupplierLogo
+                      logoUrl={supplier.logoUrl}
+                      companyName={supplier.companyName}
+                      gradient={avatarGradients[i % avatarGradients.length]}
+                    />
                     <div className="min-w-0 flex-1 pt-8">
                       <div className="flex items-start gap-1.5 flex-wrap mb-0.5">
                         <h3 className="font-bold text-sm sm:text-base text-foreground leading-tight">
