@@ -76,7 +76,7 @@ export function ProductImage({
       src={url}
       alt={alt}
       className={cn(
-        "m-0 border-0 p-0 object-cover object-center",
+        "m-0 border-0 p-0 object-contain object-center",
         fill
           ? "absolute inset-0 block h-full w-full max-w-none"
           : "block h-full w-full max-w-full",

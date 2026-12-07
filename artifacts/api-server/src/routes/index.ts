@@ -11,6 +11,7 @@ import dashboardRouter from "./dashboard";
 import storageRouter, { storagePublicRouter } from "./storage";
 import leadsRouter from "./leads";
 import shopRouter from "./shop";
+import paymentsRouter from "./payments";
 
 const router: IRouter = Router();
 
@@ -23,6 +24,7 @@ router.use(suppliersRouter); // public GETs; mutations /me /approve use requireC
 router.use(reviewsRouter); // public GET; POST uses requireClerkAuth
 router.use(dashboardRouter); // public aggregates; supplier dash uses requireClerkAuth
 router.use(shopRouter); // public plans; setup/subscription use requireClerkAuth
+router.use(paymentsRouter); // ₹1 Razorpay gate before login/signup (public)
 
 // Auth-gated areas (defense in depth — routes also re-check Clerk)
 router.use(requireClerkAuth);

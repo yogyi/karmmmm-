@@ -1088,7 +1088,7 @@ export function DashboardPage() {
                             src={product.imageUrl}
                             alt={product.name}
                             fill={false}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full object-contain"
                           />
                         ) : (
                           <div className="h-full w-full flex items-center justify-center">

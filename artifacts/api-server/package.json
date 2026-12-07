@@ -28,6 +28,7 @@
     "pdf-to-img": "^6.3.0",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",
+    "razorpay": "^2.9.8",
     "vite": "catalog:"
   },
   "devDependencies": {

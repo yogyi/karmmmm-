@@ -230,7 +230,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
               transition={{ duration: 0.2 }}
               src={allImages[selectedImg]}
               alt={product.name}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           </div>
           {allImages.length > 1 && (
@@ -239,9 +239,9 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                 <button
                   key={i}
                   onClick={() => setSelectedImg(i)}
-                  className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 ${selectedImg === i ? "border-primary shadow-md scale-105" : "border-border hover:border-primary/50"}`}
+                  className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 bg-muted ${selectedImg === i ? "border-primary shadow-md scale-105" : "border-border hover:border-primary/50"}`}
                 >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <img src={img} alt="" className="w-full h-full object-contain" />
                 </button>
               ))}
             </div>

@@ -16,6 +16,7 @@ import {
 } from "@/lib/authRedirect";
 import { useAuth } from "@/context/AuthContext";
 import { useSwitchAccountRole } from "@/components/SwitchRoleDialog";
+import { AccessPaymentGate } from "@/components/AccessPaymentGate";
 import logoUrl from "@assets/logo_1780688383558.png";
 
 function redirectFromSearch(search: string): string | null {
@@ -98,7 +99,7 @@ export function RegisterPage() {
             <img src={logoUrl} alt="Karm Baba" className="h-12 brightness-200" />
           </button>
           <h2 className="font-heading text-2xl font-bold mb-2">
-            {mode === "seller" ? "Start selling wholesale" : "Join as a buyer — free"}
+            {mode === "seller" ? "Start selling wholesale" : "Join as a buyer"}
           </h2>
           <p className="text-white/60 text-sm mb-8 leading-relaxed">
             {mode === "seller"
@@ -172,19 +173,21 @@ export function RegisterPage() {
               </button>
             </div>
           ) : (
-            <SignUp
-              key={`kb-sign-up-${mode}`}
-              routing="hash"
-              signInUrl={`/login?mode=${mode}`}
-              fallbackRedirectUrl={clerkRedirects.fallbackRedirectUrl}
-              forceRedirectUrl={clerkRedirects.forceRedirectUrl}
-              appearance={{
-                elements: {
-                  rootBox: "mx-auto w-full",
-                  card: "shadow-xl border border-border rounded-2xl",
-                },
-              }}
-            />
+            <AccessPaymentGate mode={mode} intent="register" skip={alreadySignedIn}>
+              <SignUp
+                key={`kb-sign-up-${mode}`}
+                routing="hash"
+                signInUrl={`/login?mode=${mode}`}
+                fallbackRedirectUrl={clerkRedirects.fallbackRedirectUrl}
+                forceRedirectUrl={clerkRedirects.forceRedirectUrl}
+                appearance={{
+                  elements: {
+                    rootBox: "mx-auto w-full",
+                    card: "shadow-xl border border-border rounded-2xl",
+                  },
+                }}
+              />
+            </AccessPaymentGate>
           )}
 
           <p className="text-center text-sm text-muted-foreground mt-6">

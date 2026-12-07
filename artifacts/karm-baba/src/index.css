@@ -377,7 +377,8 @@
     border: 0;
     padding: 0;
     display: block;
-    object-fit: cover;
+    /* Contain keeps full packaging (bags, labels) visible; cover was cropping tops/sides */
+    object-fit: contain;
     object-position: center;
   }
 
