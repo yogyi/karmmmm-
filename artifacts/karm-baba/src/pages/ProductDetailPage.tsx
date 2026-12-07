@@ -10,6 +10,7 @@ import { getListReviewsQueryKey } from "@workspace/api-client-react";
 import { useShortlist } from "@/hooks/useShortlist";
 import { ProductImage, resolveProductImageUrl } from "@/components/ProductImage";
 import { invalidateRfqQueries } from "@/lib/rfqQueries";
+import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
 
 function hasProductReviews(product: { rating?: number | null; reviewCount?: number | null }) {
   return product.reviewCount != null && product.reviewCount > 0 && product.rating != null;
@@ -35,6 +36,14 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   const { toggle, has } = useShortlist();
 
   const [selectedImg, setSelectedImg] = useState(0);
+  const [marketIndex, setMarketIndex] = useState(0);
+  const { text: productCopy, markets } = splitMarketBlock(product?.description);
+  const selectedMarket = markets[marketIndex] ?? markets[0];
+
+  useEffect(() => {
+    const fob = markets.findIndex((row) => /mundra/i.test(row.label));
+    setMarketIndex(fob >= 0 ? fob : 0);
+  }, [product?.id]);
   const [rfqOpen, setRfqOpen] = useState(false);
   const [rfqForm, setRfqForm] = useState({ quantity: "", unit: product?.unit ?? "piece", targetPrice: "", description: "", buyerName: user?.name ?? "", buyerEmail: user?.email ?? "" });
   const [rfqSuccess, setRfqSuccess] = useState(false);
@@ -274,11 +283,51 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
 
           {/* Price card */}
           <div className="bg-gradient-to-br from-accent to-orange-50 rounded-2xl p-4 sm:p-5 mb-5 border border-orange-100">
-            <div className="flex flex-wrap items-baseline gap-1 mb-1">
-              <span className="font-heading text-3xl sm:text-4xl font-black text-primary">₹{product.minPrice}</span>
-              <span className="text-lg sm:text-xl font-bold text-muted-foreground">– ₹{product.maxPrice}</span>
-            </div>
-            <div className="text-sm text-muted-foreground">per {product.unit}</div>
+            {selectedMarket ? (
+              <>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                  {selectedMarket.label}
+                </div>
+                <div className="flex flex-wrap items-baseline gap-2 mb-1">
+                  <span className="font-heading text-3xl sm:text-4xl font-black text-primary">
+                    {formatInr(selectedMarket.inr)}
+                  </span>
+                  {selectedMarket.usd != null && (
+                    <span className="text-lg sm:text-xl font-bold text-muted-foreground">
+                      {formatUsd(selectedMarket.usd)}
+                    </span>
+                  )}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  per {product.unit}
+                  {selectedMarket.note ? ` · ${selectedMarket.note}` : ""}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {markets.map((row, index) => (
+                    <button
+                      key={row.label}
+                      type="button"
+                      onClick={() => setMarketIndex(index)}
+                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        index === marketIndex
+                          ? "border-primary bg-primary text-white"
+                          : "border-border bg-white text-foreground hover:border-primary/40"
+                      }`}
+                    >
+                      {row.label.replace(" · Ex-factory", "")}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-baseline gap-1 mb-1">
+                  <span className="font-heading text-3xl sm:text-4xl font-black text-primary">₹{Number(product.minPrice).toLocaleString("en-IN")}</span>
+                  <span className="text-lg sm:text-xl font-bold text-muted-foreground">– ₹{Number(product.maxPrice).toLocaleString("en-IN")}</span>
+                </div>
+                <div className="text-sm text-muted-foreground">per {product.unit}</div>
+              </>
+            )}
             <div className="mt-3 flex items-center gap-4 text-sm">
               <div className="flex items-center gap-1.5 text-foreground">
                 <Tag size={14} className="text-primary" />
@@ -287,8 +336,8 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
             </div>
           </div>
 
-          {product.description && (
-            <p className="text-muted-foreground text-sm leading-relaxed mb-4">{product.description}</p>
+          {productCopy && (
+            <p className="text-muted-foreground text-sm leading-relaxed mb-4 whitespace-pre-line">{productCopy}</p>
           )}
 
           {product.tags && product.tags.length > 0 && (
