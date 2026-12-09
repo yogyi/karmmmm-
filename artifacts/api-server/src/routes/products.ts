@@ -131,12 +131,59 @@ router.get("/products", async (req, res): Promise<void> => {
 });
 
 router.get("/products/featured", async (_req, res): Promise<void> => {
-  const items = await prisma.product.findMany({
-    where: { featured: true },
-    take: 12,
-  });
+  const LIMIT = 12;
 
-  const enriched = await Promise.all(items.map(enrichProduct));
+  function shuffle<T>(arr: T[]): T[] {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  // Balanced random mix across categories so rice (or any one niche) cannot fill the strip.
+  const categories = shuffle(
+    await prisma.category.findMany({
+      where: { products: { some: { inStock: true } } },
+      select: { id: true },
+    }),
+  );
+  if (categories.length === 0) {
+    res.json(GetFeaturedProductsResponse.parse([]));
+    return;
+  }
+
+  const perCategory = Math.max(1, Math.ceil(LIMIT / categories.length));
+  const picked: ProductRow[] = [];
+  const used = new Set<number>();
+
+  for (const cat of categories) {
+    const featuredPool = await prisma.product.findMany({
+      where: { categoryId: cat.id, inStock: true, featured: true },
+      take: 24,
+    });
+    const pool =
+      featuredPool.length > 0
+        ? featuredPool
+        : await prisma.product.findMany({
+            where: { categoryId: cat.id, inStock: true },
+            orderBy: { createdAt: "desc" },
+            take: 24,
+          });
+
+    let taken = 0;
+    for (const product of shuffle(pool)) {
+      if (used.has(product.id)) continue;
+      picked.push(product);
+      used.add(product.id);
+      taken += 1;
+      if (taken >= perCategory || picked.length >= LIMIT) break;
+    }
+    if (picked.length >= LIMIT) break;
+  }
+
+  const enriched = await Promise.all(shuffle(picked).slice(0, LIMIT).map(enrichProduct));
   res.json(GetFeaturedProductsResponse.parse(enriched));
 });
 

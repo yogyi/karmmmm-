@@ -6,6 +6,7 @@ import { useGetFeaturedProducts, useGetFeaturedSuppliers, useListCategories, use
 import { StarRating } from "@/components/StarRating";
 import { ProductImage } from "@/components/ProductImage";
 import { SupplierCard } from "@/components/SupplierCard";
+import { formatPriceRange } from "@/lib/utils";
 
 const categoryIcons: Record<string, React.ReactNode> = {
   Cpu: <Cpu size={24} />,
@@ -298,7 +299,7 @@ export function HomePage() {
                   </div>
                   <div className="p-3">
                     <h3 className="text-xs font-semibold text-foreground line-clamp-2 leading-tight mb-1.5">{product.name}</h3>
-                    <div className="text-primary font-bold text-sm">₹{product.minPrice}–{product.maxPrice}</div>
+                    <div className="text-primary font-bold text-sm">{formatPriceRange(product.minPrice, product.maxPrice)}</div>
                     <div className="text-[11px] text-muted-foreground">per {product.unit} · MOQ {product.minOrder}</div>
                     <span className="mt-2 md:hidden inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-primary text-white text-[11px] font-bold px-2">
                       Get quote →

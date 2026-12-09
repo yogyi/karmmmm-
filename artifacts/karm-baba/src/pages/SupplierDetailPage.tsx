@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useGetSupplier, useListProducts, useListReviews } from "@workspace/api-client-react";
 import { StarRating } from "@/components/StarRating";
 import { ProductImage } from "@/components/ProductImage";
+import { formatPriceRange } from "@/lib/utils";
 
 export function SupplierDetailPage({ params }: { params: { id: string } }) {
   const [, navigate] = useLocation();
@@ -193,7 +194,7 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
                       </div>
                       <div className="p-2.5">
                         <div className="text-xs font-semibold text-foreground line-clamp-2 leading-tight mb-1">{product.name}</div>
-                        <div className="text-primary font-bold text-xs">₹{product.minPrice}–{product.maxPrice}</div>
+                        <div className="text-primary font-bold text-xs">{formatPriceRange(product.minPrice, product.maxPrice)} <span className="font-medium text-muted-foreground">per {product.unit}</span></div>
                       </div>
                     </motion.button>
                   ))}

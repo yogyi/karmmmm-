@@ -11,6 +11,7 @@ import { useShortlist } from "@/hooks/useShortlist";
 import { ProductImage, resolveProductImageUrl } from "@/components/ProductImage";
 import { invalidateRfqQueries } from "@/lib/rfqQueries";
 import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
+import { formatPriceRange } from "@/lib/utils";
 
 function hasProductReviews(product: { rating?: number | null; reviewCount?: number | null }) {
   return product.reviewCount != null && product.reviewCount > 0 && product.rating != null;
@@ -322,8 +323,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
             ) : (
               <>
                 <div className="flex flex-wrap items-baseline gap-1 mb-1">
-                  <span className="font-heading text-3xl sm:text-4xl font-black text-primary">₹{Number(product.minPrice).toLocaleString("en-IN")}</span>
-                  <span className="text-lg sm:text-xl font-bold text-muted-foreground">– ₹{Number(product.maxPrice).toLocaleString("en-IN")}</span>
+                  <span className="font-heading text-3xl sm:text-4xl font-black text-primary">{formatPriceRange(product.minPrice, product.maxPrice)}</span>
                 </div>
                 <div className="text-sm text-muted-foreground">per {product.unit}</div>
               </>
@@ -599,7 +599,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   </div>
                   <div className="p-3">
                     <div className="text-xs font-semibold line-clamp-2 mb-1">{p.name}</div>
-                    <div className="text-primary text-sm font-bold">₹{p.minPrice}–{p.maxPrice}</div>
+                    <div className="text-primary text-sm font-bold">{formatPriceRange(p.minPrice, p.maxPrice)} <span className="font-medium text-muted-foreground">per {p.unit}</span></div>
                   </div>
                 </button>
               ))}

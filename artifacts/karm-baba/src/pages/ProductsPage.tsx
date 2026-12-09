@@ -6,6 +6,7 @@ import { useListProducts, useListCategories } from "@workspace/api-client-react"
 import { StarRating } from "@/components/StarRating";
 import { ProductImage } from "@/components/ProductImage";
 import { PageHero } from "@/components/PageHero";
+import { formatPriceRange } from "@/lib/utils";
 
 function SkeletonCard() {
   return (
@@ -676,8 +677,8 @@ export function ProductsPage() {
                     <div className="p-3 sm:p-3.5 bg-gradient-to-b from-white to-slate-50/90">
                       <h3 className="text-xs sm:text-sm font-semibold text-secondary line-clamp-2 leading-tight mb-1.5 sm:mb-2">{product.name}</h3>
                       <div className="flex items-baseline gap-1 mb-1">
-                        <span className="text-primary font-bold text-xs sm:text-sm">₹{product.minPrice}–{product.maxPrice}</span>
-                        <span className="text-xs text-muted-foreground hidden sm:inline">/{product.unit}</span>
+                        <span className="text-primary font-bold text-xs sm:text-sm">{formatPriceRange(product.minPrice, product.maxPrice)}</span>
+                        <span className="text-xs text-muted-foreground">per {product.unit}</span>
                       </div>
                       <div className="text-xs text-muted-foreground mb-1 sm:mb-2 hidden sm:block">MOQ: {product.minOrder} {product.unit}</div>
                       <span className="mt-1.5 mb-1 md:hidden inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-primary text-white text-[11px] font-bold px-2">

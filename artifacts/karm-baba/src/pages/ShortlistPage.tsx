@@ -5,6 +5,7 @@ import { getProduct, getGetProductQueryKey } from "@workspace/api-client-react";
 import { useShortlist } from "@/hooks/useShortlist";
 import { StarRating } from "@/components/StarRating";
 import { ProductImage } from "@/components/ProductImage";
+import { formatPriceRange } from "@/lib/utils";
 import { useAppDialog } from "@/components/AppDialog";
 
 export function ShortlistPage() {
@@ -112,7 +113,8 @@ export function ShortlistPage() {
                   <div className="p-3">
                     <h3 className="text-sm font-semibold line-clamp-2 mb-1">{product.name}</h3>
                     <div className="text-primary font-bold text-sm">
-                      ₹{product.minPrice}–{product.maxPrice}
+                      {formatPriceRange(product.minPrice, product.maxPrice)}{" "}
+                      <span className="font-medium text-muted-foreground">per {product.unit}</span>
                     </div>
                     {product.rating != null && product.reviewCount != null && product.reviewCount > 0 ? (
                       <StarRating rating={product.rating} reviewCount={product.reviewCount} size={10} />

@@ -18,12 +18,7 @@ const MANIFEST = "/tmp/jasraj-blankets.json";
 const SUPPLIER_NAME = "Jasraj Hometex";
 const SUPPLIER_SLUG = "jasraj-hometex";
 
-/** Indicative wholesale bands — the catalog lists weights, not prices. */
-function priceBand(p) {
-  if (p.kind === "plain") return { min: 449, max: 1299 };
-  if (p.bed === "Single Bed") return { min: 349, max: 499 };
-  return { min: 549, max: 799 };
-}
+const PRICE_PER_KG = 250;
 
 function title(p) {
   const kind = p.kind === "plain" ? "Plain" : "Print";
@@ -39,7 +34,7 @@ function description(p) {
   return (
     `San Marco ${p.kind} blanket for ${p.bed.toLowerCase()}, supplied by Jasraj Hometex. ` +
     `Available weight: ${weights}. 2nd quality is also available.${extra} ` +
-    `The catalog does not print a price — the listed range is an indicative wholesale band for enquiry.`
+    `Wholesale price: ₹${PRICE_PER_KG} per kg.`
   );
 }
 
@@ -145,7 +140,7 @@ async function main() {
   }
 
   for (const p of picked) {
-    const band = priceBand(p);
+    const band = { min: PRICE_PER_KG, max: PRICE_PER_KG };
     const file = path.join(root, "artifacts/karm-baba/public", p.image);
     if (!fs.existsSync(file)) throw new Error(`Missing image ${file}`);
     await prisma.product.create({
@@ -156,8 +151,8 @@ async function main() {
         categoryId: category.id,
         minPrice: band.min,
         maxPrice: band.max,
-        unit: "pc",
-        minOrder: 10,
+        unit: "kg",
+        minOrder: 1,
         imageUrl: p.image,
         images: [p.image],
         inStock: true,
