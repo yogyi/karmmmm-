@@ -16,7 +16,8 @@ type AccessPaymentGateProps = {
 };
 
 /**
- * Blocks Clerk Sign-in / Sign-up until the visitor pays ₹1 via Razorpay.
+ * Blocks new Sign-up until the visitor pays ₹1 via Razorpay.
+ * Login is not gated — existing customers sign in free.
  * After success, children render immediately (smooth handoff to auth).
  */
 export function AccessPaymentGate({
@@ -82,9 +83,9 @@ export function AccessPaymentGate({
             Pay ₹1 to continue
           </h2>
           <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-            A one-time ₹1 verification fee unlocks {intent === "register" ? "sign up" : "sign in"}{" "}
-            as a {mode === "seller" ? "seller" : "buyer"} on Karm Baba. After payment you&apos;ll
-            go straight to the form.
+            A one-time ₹1 verification fee unlocks sign up as a{" "}
+            {mode === "seller" ? "seller" : "buyer"} on Karm Baba. Existing customers can
+            sign in free — no charge. After payment you&apos;ll go straight to the form.
           </p>
         </div>
       </div>
@@ -92,7 +93,8 @@ export function AccessPaymentGate({
       <ul className="text-sm text-muted-foreground space-y-1.5 pl-1">
         <li>• Secure checkout powered by Razorpay</li>
         <li>• UPI, cards, and netbanking supported</li>
-        <li>• Auto-continues to {intent === "register" ? "Create account" : "Sign in"} after success</li>
+        <li>• Auto-continues to Create account after success</li>
+        <li>• Already registered? Sign in with no payment</li>
       </ul>
 
       {error ? (

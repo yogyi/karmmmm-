@@ -16,7 +16,6 @@ import {
 } from "@/lib/authRedirect";
 import { useAuth } from "@/context/AuthContext";
 import { useSwitchAccountRole } from "@/components/SwitchRoleDialog";
-import { AccessPaymentGate } from "@/components/AccessPaymentGate";
 import logoUrl from "@assets/logo_1780688383558.png";
 
 function redirectFromSearch(search: string): string | null {
@@ -217,29 +216,28 @@ export function LoginPage() {
               </button>
             </div>
           ) : (
-            <AccessPaymentGate mode={mode} intent="login" skip={alreadySignedIn}>
-              <SignIn
-                // Remount when Buyer/Seller changes so Clerk picks up the new
-                // forceRedirectUrl (absolute /auth/continue?mode=…).
-                key={`kb-sign-in-${mode}`}
-                routing="hash"
-                signUpUrl={`/register?mode=${mode}${
-                  redirect && mode === "seller"
+            <SignIn
+              // Existing customers sign in free — ₹1 fee is only on /register.
+              // Remount when Buyer/Seller changes so Clerk picks up the new
+              // forceRedirectUrl (absolute /auth/continue?mode=…).
+              key={`kb-sign-in-${mode}`}
+              routing="hash"
+              signUpUrl={`/register?mode=${mode}${
+                redirect && mode === "seller"
+                  ? `&redirect=${encodeURIComponent(redirect)}`
+                  : redirect && mode === "buyer" && !redirect.startsWith("/seller") && !redirect.startsWith("/dashboard")
                     ? `&redirect=${encodeURIComponent(redirect)}`
-                    : redirect && mode === "buyer" && !redirect.startsWith("/seller") && !redirect.startsWith("/dashboard")
-                      ? `&redirect=${encodeURIComponent(redirect)}`
-                      : ""
-                }`}
-                fallbackRedirectUrl={clerkRedirects.fallbackRedirectUrl}
-                forceRedirectUrl={clerkRedirects.forceRedirectUrl}
-                appearance={{
-                  elements: {
-                    rootBox: "mx-auto w-full",
-                    card: "shadow-xl border border-border rounded-2xl",
-                  },
-                }}
-              />
-            </AccessPaymentGate>
+                    : ""
+              }`}
+              fallbackRedirectUrl={clerkRedirects.fallbackRedirectUrl}
+              forceRedirectUrl={clerkRedirects.forceRedirectUrl}
+              appearance={{
+                elements: {
+                  rootBox: "mx-auto w-full",
+                  card: "shadow-xl border border-border rounded-2xl",
+                },
+              }}
+            />
           )}
 
           <p className="text-center text-sm text-muted-foreground mt-6">
