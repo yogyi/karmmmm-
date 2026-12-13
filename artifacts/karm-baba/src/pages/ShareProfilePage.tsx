@@ -41,6 +41,7 @@ interface ShareSupplier {
   city: string | null;
   state: string | null;
   logoUrl: string | null;
+  gstin?: string | null;
   coverUrl: string | null;
   shareImageUrl?: string | null;
   videoUrl: string | null;
@@ -550,12 +551,12 @@ export function ShareProfilePage({ params }: { params: { slug: string } }) {
             {/* Identity — logo then name below on mobile to avoid overlap */}
             <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-12 sm:-mt-14 mb-5 relative z-10">
               <div className="relative shrink-0 self-start">
-                <div className="w-[5.5rem] h-[5.5rem] sm:w-28 sm:h-28 rounded-2xl bg-white p-[3px] shadow-[0_12px_28px_-10px_rgba(26,39,68,0.5)] overflow-hidden">
+                <div className="w-44 h-20 sm:w-52 sm:h-24 rounded-2xl bg-white p-[3px] shadow-[0_12px_28px_-10px_rgba(26,39,68,0.5)] overflow-hidden">
                   {supplier.logoUrl ? (
                     <img
                       src={supplier.logoUrl}
                       alt={supplier.companyName}
-                      className="w-full h-full object-cover rounded-[0.85rem]"
+                      className="w-full h-full object-contain bg-white rounded-[0.85rem] p-1"
                       key={supplier.logoUrl}
                     />
                   ) : (
@@ -604,6 +605,11 @@ export function ShareProfilePage({ params }: { params: { slug: string } }) {
                     <MapPin size={14} className="text-primary shrink-0" /> {place}
                   </p>
                 )}
+                {supplier.gstin ? (
+                  <p className="text-sm text-foreground mt-1">
+                    GSTIN: <span className="font-semibold tracking-wide">{supplier.gstin}</span>
+                  </p>
+                ) : null}
                 {isOwner ? (
                   <p className="text-xs text-muted-foreground mt-2">
                     {mediaDirty

@@ -13,6 +13,7 @@ export const PUBLIC_SUPPLIER_SELECT = {
   city: true,
   state: true,
   logoUrl: true,
+  gstin: true,
   coverUrl: true,
   videoUrl: true,
   shareImageUrl: true,
@@ -56,7 +57,6 @@ export const GST_API_VERIFIED_WHERE = {
 } as const;
 
 const SENSITIVE_KEYS = [
-  "gstin",
   "pan",
   "aadhaarDocumentUrl",
   "businessRegistrationDocumentUrl",
@@ -97,7 +97,7 @@ export function mapOwnerSupplier(s: SupplierRow) {
   };
 }
 
-/** Public-safe card fields — never includes GST / PAN / bank / phones. */
+/** Public-safe card fields — never includes PAN / bank / phones. */
 export function mapPublicSupplier(s: PublicSupplierRow | SupplierRow) {
   return {
     id: s.id,
@@ -109,6 +109,7 @@ export function mapPublicSupplier(s: PublicSupplierRow | SupplierRow) {
     city: "city" in s ? s.city : null,
     state: "state" in s ? s.state : null,
     logoUrl: s.logoUrl,
+    gstin: "gstin" in s ? s.gstin : null,
     coverUrl: s.coverUrl,
     videoUrl: "videoUrl" in s ? s.videoUrl : null,
     shareImageUrl: "shareImageUrl" in s ? s.shareImageUrl : null,

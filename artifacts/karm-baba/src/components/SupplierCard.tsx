@@ -66,7 +66,7 @@ export function SupplierCard({
             <img
               src={supplier.logoUrl!}
               alt=""
-              className="w-14 h-14 rounded-2xl object-cover flex-shrink-0 border-2 border-white shadow-md bg-white ring-1 ring-secondary/10"
+              className="w-20 h-14 rounded-2xl object-contain flex-shrink-0 border-2 border-white shadow-md bg-white ring-1 ring-secondary/10 p-0.5"
               onError={() => setLogoFailed(true)}
             />
           ) : (

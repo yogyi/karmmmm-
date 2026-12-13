@@ -152,7 +152,7 @@ async function main() {
         minPrice: band.min,
         maxPrice: band.max,
         unit: "kg",
-        minOrder: 1,
+        minOrder: 100,
         imageUrl: p.image,
         images: [p.image],
         inStock: true,

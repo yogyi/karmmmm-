@@ -113,12 +113,12 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
         <div className="relative -mt-16 mb-8">
           <div className="flex flex-col sm:flex-row items-start gap-5">
             {/* Logo */}
-            <div className="w-28 h-28 rounded-2xl bg-white border-4 border-white shadow-xl overflow-hidden flex-shrink-0">
+            <div className="w-52 h-24 rounded-2xl bg-white border-4 border-white shadow-xl overflow-hidden flex-shrink-0">
               {supplier.logoUrl && !logoFailed ? (
                 <img
                   src={supplier.logoUrl}
                   alt={supplier.companyName}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain bg-white p-1.5"
                   onError={() => setLogoFailed(true)}
                 />
               ) : (
@@ -141,6 +141,11 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
                 <MapPin size={14} className="flex-shrink-0" />
                 {supplier.location}{supplier.country && `, ${supplier.country}`}
               </div>
+              {"gstin" in supplier && typeof supplier.gstin === "string" && supplier.gstin.trim() ? (
+                <div className="text-sm text-foreground mb-2">
+                  GSTIN: <span className="font-semibold tracking-wide">{supplier.gstin}</span>
+                </div>
+              ) : null}
               <StarRating rating={supplier.rating} reviewCount={supplier.reviewCount} size={16} />
             </div>
 

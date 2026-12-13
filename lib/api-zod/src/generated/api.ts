@@ -305,6 +305,7 @@ export const GetSupplierResponse = zod.object({
   "country": zod.string().nullish(),
   "logoUrl": zod.string().nullish(),
   "coverUrl": zod.string().nullish(),
+  "gstin": zod.string().nullish(),
   "verified": zod.boolean(),
   "yearsInBusiness": zod.number().nullish(),
   "employeeCount": zod.string().nullish(),

@@ -57,7 +57,7 @@ function SupplierLogo({
       <img
         src={logoUrl!}
         alt=""
-        className="w-12 h-12 rounded-xl object-cover flex-shrink-0 border-2 border-white shadow-md bg-white"
+        className="w-20 h-12 rounded-xl object-contain flex-shrink-0 border-2 border-white shadow-md bg-white p-0.5"
         onError={() => setFailed(true)}
       />
     );

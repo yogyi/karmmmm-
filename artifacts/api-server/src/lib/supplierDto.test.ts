@@ -52,10 +52,10 @@ const sample = {
 };
 
 describe("mapPublicSupplier", () => {
-  it("omits GSTIN, PAN, bank, and contact secrets", () => {
+  it("includes GSTIN and omits PAN, bank, and contact secrets", () => {
     const dto = mapPublicSupplier(sample as never);
     expect(dto.companyName).toBe("Acme");
-    expect(dto).not.toHaveProperty("gstin");
+    expect(dto.gstin).toBe("24AAAAA0000A1Z5");
     assertNoSensitiveSupplierFields(dto as Record<string, unknown>);
   });
 
