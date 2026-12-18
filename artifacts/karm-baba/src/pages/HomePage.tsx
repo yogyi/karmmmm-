@@ -488,8 +488,8 @@ export function HomePage() {
               </div>
               <h2 className="font-heading text-2xl font-bold mb-3">Trade with confidence</h2>
               <p className="text-muted-foreground text-sm leading-relaxed mb-4">
-                Borrowing the best of Alibaba Order Protections and IndiaMART’s trusted-platform promise —
-                every RFQ can move from quote → accept → delivery confirmation on one timeline.
+                Karm Baba Trade Assurance keeps every deal on one clear path — quote → accept →
+                delivery confirmation — so buyers and sellers can trade with confidence.
               </p>
               <div className="grid sm:grid-cols-3 gap-3 text-sm">
                 {["Verified supplier badges", "Quote & accept workflow", "Buyer–seller RFQ thread"].map((t) => (
