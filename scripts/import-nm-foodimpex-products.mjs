@@ -1,0 +1,235 @@
+/**
+ * Import NM Foodimpex Pvt. Ltd. rice catalog from nmfoodimpex.com.
+ * Images under artifacts/karm-baba/public/products/nm-foodimpex/
+ * Manifest: /tmp/nm-manifest.json
+ *
+ *   node --env-file=.env scripts/import-nm-foodimpex-products.mjs
+ */
+import { createRequire } from "node:module";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "..");
+const require = createRequire(path.join(root, "lib/db/package.json"));
+const { PrismaClient } = require("@prisma/client");
+
+const SUPPLIER_NAME = "NM Foodimpex Pvt. Ltd.";
+const SUPPLIER_SLUG = "nm-foodimpex";
+const MANIFEST = "/tmp/nm-manifest.json";
+const PUBLIC_DIR = path.join(root, "artifacts/karm-baba/public/products/nm-foodimpex");
+const LOGO = "/suppliers/nm-foodimpex-logo.png";
+
+/** Indicative India wholesale / export ranges (₹ / MT) aligned to similar portal rice listings. */
+function priceFor(name) {
+  const n = name.toLowerCase();
+  const is5kg = /5\s*kg|11\s*lbs/.test(n);
+  if (is5kg) {
+    if (/1121|xxxl|biryani|premium|royal/.test(n)) return { min: 650, max: 1200, unit: "5 kg bag" };
+    if (/mongra|everyday/.test(n)) return { min: 450, max: 900, unit: "5 kg bag" };
+    return { min: 500, max: 950, unit: "5 kg bag" };
+  }
+  // Retail-style bagged brand packs without weight → treat as 30 kg wholesale bag
+  if (/xxxl basmati rice$|everyday basmati rice$|mini mongra|premium xxxl|biryani xxxl/.test(n) && !/mt|ton/.test(n)) {
+    if (/mongra|everyday/.test(n)) return { min: 2200, max: 4500, unit: "30 kg bag" };
+    return { min: 2800, max: 5500, unit: "30 kg bag" };
+  }
+  if (/royal basmati/.test(n)) return { min: 105000, max: 120000, unit: "MT" };
+  if (/jeerakasala|jeera/.test(n)) return { min: 95000, max: 115000, unit: "MT" };
+  if (/traditional/.test(n)) return { min: 100000, max: 115000, unit: "MT" };
+  if (/pusa/.test(n)) {
+    if (/golden/.test(n)) return { min: 98000, max: 108000, unit: "MT" };
+    return { min: 92000, max: 104000, unit: "MT" };
+  }
+  if (/1121/.test(n)) {
+    if (/golden/.test(n)) return { min: 102900, max: 108400, unit: "MT" };
+    return { min: 98000, max: 108000, unit: "MT" };
+  }
+  if (/1718/.test(n)) {
+    if (/golden/.test(n)) return { min: 99750, max: 105250, unit: "MT" };
+    return { min: 96000, max: 104000, unit: "MT" };
+  }
+  if (/1509|1401/.test(n)) {
+    if (/golden/.test(n)) return { min: 95550, max: 101050, unit: "MT" };
+    return { min: 88000, max: 98000, unit: "MT" };
+  }
+  if (/sugandha/.test(n)) {
+    if (/golden/.test(n)) return { min: 86100, max: 91600, unit: "MT" };
+    return { min: 82950, max: 88450, unit: "MT" };
+  }
+  if (/sharbati/.test(n)) {
+    if (/golden/.test(n)) return { min: 76000, max: 84000, unit: "MT" };
+    return { min: 73500, max: 79000, unit: "MT" };
+  }
+  if (/\btaj\b/.test(n)) {
+    if (/golden/.test(n)) return { min: 80000, max: 88000, unit: "MT" };
+    return { min: 77700, max: 83200, unit: "MT" };
+  }
+  if (/rh\s*10|rh-10/.test(n)) {
+    if (/golden/.test(n)) return { min: 72000, max: 80000, unit: "MT" };
+    return { min: 69300, max: 74800, unit: "MT" };
+  }
+  if (/pr\s*26|pr-26/.test(n)) {
+    if (/golden/.test(n)) return { min: 54000, max: 64000, unit: "MT" };
+    return { min: 52000, max: 62000, unit: "MT" };
+  }
+  if (/pr\s*11|pr-11/.test(n)) {
+    if (/golden/.test(n)) return { min: 54000, max: 62000, unit: "MT" };
+    return { min: 51975, max: 57475, unit: "MT" };
+  }
+  if (/ir-?64/.test(n)) return { min: 45000, max: 55000, unit: "MT" };
+  return { min: 70000, max: 95000, unit: "MT" };
+}
+
+function tagsFor(name) {
+  const n = name.toLowerCase();
+  const tags = ["NM Foodimpex", "rice", "export"];
+  if (/basmati/.test(n)) tags.push("basmati");
+  if (/non.?basmati|ir-?64|pr\s*11|pr\s*26/.test(n)) tags.push("non-basmati");
+  if (/sella|golden|steam|raw|creamy/.test(n)) {
+    if (/golden/.test(n)) tags.push("golden sella");
+    if (/creamy|white sella/.test(n)) tags.push("white sella");
+    if (/steam/.test(n)) tags.push("steam");
+    if (/\braw\b/.test(n)) tags.push("raw");
+  }
+  for (const v of ["1121", "1718", "1509", "1401", "pusa", "sugandha", "sharbati", "taj", "rh-10", "pr-11", "pr-26", "ir-64", "jeerakasala", "traditional", "royal"]) {
+    if (n.includes(v.replace("-", " ")) || n.includes(v) || n.includes(v.replace("-", ""))) tags.push(v);
+  }
+  return [...new Set(tags)];
+}
+
+async function main() {
+  if (!fs.existsSync(MANIFEST)) throw new Error(`Missing ${MANIFEST}`);
+  const picked = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
+  for (const p of picked) {
+    if (!fs.existsSync(path.join(PUBLIC_DIR, p.file))) {
+      throw new Error(`Missing image ${p.file}`);
+    }
+  }
+
+  const prisma = new PrismaClient();
+  const now = new Date();
+  let supplier = await prisma.supplier.findFirst({
+    where: {
+      OR: [
+        { slug: SUPPLIER_SLUG },
+        { companyName: { equals: SUPPLIER_NAME, mode: "insensitive" } },
+        { website: { contains: "nmfoodimpex", mode: "insensitive" } },
+      ],
+    },
+  });
+
+  if (!supplier) {
+    supplier = await prisma.supplier.create({
+      data: {
+        companyName: SUPPLIER_NAME,
+        legalName: SUPPLIER_NAME,
+        slug: SUPPLIER_SLUG,
+        description:
+          "NM Foodimpex Pvt. Ltd. manufactures and exports basmati and non-basmati rice from Taraori, Karnal, Haryana. Catalog mirrored from nmfoodimpex.com for wholesale enquiry on Karm Baba Mart.",
+        location: "Taraori, Karnal, Haryana, India",
+        country: "India",
+        city: "Taraori",
+        state: "Haryana",
+        website: "https://www.nmfoodimpex.com/",
+        contactPerson: "NM Foodimpex",
+        contactEmail: "info@nmfoodimpex.com",
+        contactPhone: "+91-9896599700",
+        logoUrl: LOGO,
+        coverUrl: picked[0]?.image,
+        verificationStatus: "verified",
+        verificationStep: 5,
+        verified: true,
+        verifiedAt: now,
+        rating: 4.6,
+        responseRate: 92,
+        responseTime: "< 8h",
+        mainProducts: ["Basmati Rice", "Non-Basmati Rice", "Pesticide Free Rice"],
+        certifications: ["Catalog"],
+        productCount: 0,
+      },
+    });
+    await prisma.shopSubscription.create({
+      data: { supplierId: supplier.id, planCode: "free", status: "active", region: "inr" },
+    });
+  } else {
+    await prisma.supplier.update({
+      where: { id: supplier.id },
+      data: {
+        companyName: SUPPLIER_NAME,
+        logoUrl: LOGO,
+        website: "https://www.nmfoodimpex.com/",
+        contactEmail: "info@nmfoodimpex.com",
+        contactPhone: "+91-9896599700",
+        location: "Taraori, Karnal, Haryana, India",
+        mainProducts: ["Basmati Rice", "Non-Basmati Rice", "Pesticide Free Rice"],
+        verified: true,
+        verificationStatus: "verified",
+      },
+    });
+  }
+
+  const category = await prisma.category.findFirst({ where: { slug: "agriculture" } });
+  if (!category) throw new Error("Agriculture category missing");
+
+  let created = 0;
+  let updated = 0;
+  for (const [index, p] of picked.entries()) {
+    const pricing = priceFor(p.name);
+    const description = `${p.description} Indicative wholesale price ₹${pricing.min.toLocaleString("en-IN")}–${pricing.max.toLocaleString("en-IN")} per ${pricing.unit}; confirm current rate on enquiry.`;
+    const existing = await prisma.product.findFirst({
+      where: {
+        supplierId: supplier.id,
+        OR: [{ name: p.name }, { imageUrl: p.image }],
+      },
+    });
+    const data = {
+      name: p.name,
+      description,
+      supplierId: supplier.id,
+      categoryId: category.id,
+      minPrice: pricing.min,
+      maxPrice: pricing.max,
+      unit: pricing.unit,
+      minOrder: 1,
+      imageUrl: p.image,
+      images: [p.image],
+      inStock: true,
+      featured: index < 8,
+      tags: tagsFor(p.name),
+    };
+    if (existing) {
+      await prisma.product.update({ where: { id: existing.id }, data });
+      updated += 1;
+    } else {
+      await prisma.product.create({ data });
+      created += 1;
+    }
+  }
+
+  const productCount = await prisma.product.count({ where: { supplierId: supplier.id } });
+  await prisma.supplier.update({
+    where: { id: supplier.id },
+    data: { productCount, logoUrl: LOGO },
+  });
+  const categoryCount = await prisma.product.count({ where: { categoryId: category.id } });
+  await prisma.category.update({
+    where: { id: category.id },
+    data: { productCount: categoryCount },
+  });
+
+  console.log(
+    JSON.stringify(
+      { ok: true, supplierId: supplier.id, created, updated, productCount, categoryCount },
+      null,
+      2,
+    ),
+  );
+  await prisma.$disconnect();
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
