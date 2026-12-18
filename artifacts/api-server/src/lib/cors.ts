@@ -39,6 +39,8 @@ function collectAllowedOrigins(): Set<string> {
     // Stable production alias used by this project.
     add("karmmmm-api-server-ten.vercel.app");
     add("karmmmm-api-server-yogyis-projects.vercel.app");
+    add("www.karmbaba.com");
+    add("karmbaba.com");
   }
 
   if (origins.size === 0) {

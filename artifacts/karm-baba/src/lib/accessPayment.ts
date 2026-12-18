@@ -1,4 +1,5 @@
 const STORAGE_KEY = "kb_access_paid_token";
+const LAST_ORDER_KEY = "kb_access_last_order";
 
 export type AccessPayMode = "buyer" | "seller";
 export type AccessPayIntent = "login" | "register";
@@ -28,8 +29,31 @@ export function clearAccessToken() {
   try {
     sessionStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(LAST_ORDER_KEY);
+    localStorage.removeItem(LAST_ORDER_KEY);
   } catch {
     /* ignore */
+  }
+}
+
+function rememberLastOrder(orderId: string) {
+  try {
+    sessionStorage.setItem(LAST_ORDER_KEY, orderId);
+    localStorage.setItem(LAST_ORDER_KEY, orderId);
+  } catch {
+    /* ignore */
+  }
+}
+
+function getLastOrderId(): string | null {
+  try {
+    return (
+      sessionStorage.getItem(LAST_ORDER_KEY) ||
+      localStorage.getItem(LAST_ORDER_KEY) ||
+      null
+    );
+  } catch {
+    return null;
   }
 }
 
@@ -92,9 +116,62 @@ function loadRazorpayScript(): Promise<void> {
   });
 }
 
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  try {
+    return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function finalizeAccessToken(accessToken: string | undefined): Promise<boolean> {
+  if (!accessToken || typeof accessToken !== "string") return false;
+  storeAccessToken(accessToken);
+  return true;
+}
+
+async function verifyCheckoutPayment(response: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}): Promise<boolean> {
+  const verifyRes = await fetch("/api/payments/access/verify", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(response),
+  });
+  const verifyBody = (await readJson(verifyRes)) as VerifyResponse & { error?: string };
+  if (!verifyRes.ok || !verifyBody.accessToken) {
+    throw new Error(
+      typeof verifyBody.error === "string" && verifyBody.error
+        ? verifyBody.error
+        : "Payment verification failed",
+    );
+  }
+  return finalizeAccessToken(verifyBody.accessToken);
+}
+
+/** Confirm paid order after Checkout dismiss / UPI return (no client signature). */
+export async function confirmAccessOrder(orderId: string): Promise<boolean> {
+  const res = await fetch("/api/payments/access/confirm-order", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId }),
+  });
+  const body = (await readJson(res)) as VerifyResponse & {
+    paid?: boolean;
+    error?: string;
+  };
+  if (!res.ok || !body.accessToken) return false;
+  return finalizeAccessToken(body.accessToken);
+}
+
 /**
  * Create ₹1 order → open Razorpay Checkout → verify → store unlock token.
- * Resolves true when paid; false if user dismissed; throws on hard errors.
+ * Resolves true when paid; false if user dismissed unpaid; throws on hard errors.
  */
 export async function payAccessFee(opts: {
   mode: AccessPayMode;
@@ -102,18 +179,36 @@ export async function payAccessFee(opts: {
   name?: string;
   email?: string;
 }): Promise<boolean> {
+  // If a previous Checkout already captured ₹1, unlock without charging again.
+  const priorOrder = getLastOrderId();
+  if (priorOrder) {
+    try {
+      if (await confirmAccessOrder(priorOrder)) return true;
+    } catch {
+      /* create a fresh order below */
+    }
+  }
+
   const createRes = await fetch("/api/payments/access/create-order", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mode: opts.mode, intent: opts.intent }),
   });
-  const createBody = (await createRes.json().catch(() => ({}))) as OrderResponse & {
+  const createBody = (await readJson(createRes)) as OrderResponse & {
     error?: string;
   };
   if (!createRes.ok) {
-    throw new Error(createBody.error || "Could not start payment");
+    throw new Error(
+      typeof createBody.error === "string" && createBody.error
+        ? createBody.error
+        : "Could not start payment",
+    );
   }
+  if (!createBody.orderId) {
+    throw new Error("Could not start payment (missing order)");
+  }
+  rememberLastOrder(createBody.orderId);
 
   await loadRazorpayScript();
   if (!window.Razorpay) throw new Error("Razorpay failed to load");
@@ -124,6 +219,18 @@ export async function payAccessFee(opts: {
     "";
 
   return new Promise<boolean>((resolve, reject) => {
+    let settled = false;
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
     const rzp = new window.Razorpay!({
       key,
       amount: createBody.amount,
@@ -136,35 +243,63 @@ export async function payAccessFee(opts: {
         email: opts.email || "",
       },
       theme: { color: "#FF7A00" },
+      retry: { enabled: true, max_count: 2 },
       handler: async (response: {
         razorpay_order_id: string;
         razorpay_payment_id: string;
         razorpay_signature: string;
       }) => {
         try {
-          const verifyRes = await fetch("/api/payments/access/verify", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(response),
-          });
-          const verifyBody = (await verifyRes.json().catch(() => ({}))) as VerifyResponse & {
-            error?: string;
-          };
-          if (!verifyRes.ok || !verifyBody.accessToken) {
-            reject(new Error(verifyBody.error || "Payment verification failed"));
+          const ok = await verifyCheckoutPayment(response);
+          if (ok) {
+            finish(true);
             return;
           }
-          storeAccessToken(verifyBody.accessToken);
-          resolve(true);
+          // Signature path failed body — try order confirm fallback
+          const recovered = await confirmAccessOrder(
+            response.razorpay_order_id || createBody.orderId,
+          );
+          if (recovered) {
+            finish(true);
+            return;
+          }
+          fail(new Error("Payment verification failed"));
         } catch (e) {
-          reject(e instanceof Error ? e : new Error("Payment verification failed"));
+          try {
+            const recovered = await confirmAccessOrder(
+              response?.razorpay_order_id || createBody.orderId,
+            );
+            if (recovered) {
+              finish(true);
+              return;
+            }
+          } catch {
+            /* fall through */
+          }
+          fail(e instanceof Error ? e : new Error("Payment verification failed"));
         }
       },
       modal: {
-        ondismiss: () => resolve(false),
+        ondismiss: () => {
+          // UPI / wallet return often closes the modal without calling handler.
+          void (async () => {
+            try {
+              // Short delay so Razorpay can mark the order paid.
+              await new Promise((r) => setTimeout(r, 800));
+              const recovered = await confirmAccessOrder(createBody.orderId);
+              finish(recovered);
+            } catch {
+              finish(false);
+            }
+          })();
+        },
       },
     });
+
+    rzp.on("payment.failed", () => {
+      // Keep modal open for retry; only surface error if dismiss also finds unpaid.
+    });
+
     rzp.open();
   });
 }

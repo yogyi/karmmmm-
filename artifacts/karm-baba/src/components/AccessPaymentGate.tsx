@@ -98,9 +98,15 @@ export function AccessPaymentGate({
       </ul>
 
       {error ? (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
-          {error}
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
+            {error}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            If UPI deducted ₹1, tap the button again — we will re-check your payment before
+            charging.
+          </p>
+        </div>
       ) : null}
 
       <button
@@ -114,7 +120,7 @@ export function AccessPaymentGate({
         ) : (
           <IndianRupee size={16} />
         )}
-        {paying ? "Opening checkout…" : "Pay ₹1 & continue"}
+        {paying ? "Opening checkout…" : error ? "Retry payment / check status" : "Pay ₹1 & continue"}
       </button>
     </div>
   );

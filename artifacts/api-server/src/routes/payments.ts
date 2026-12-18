@@ -3,6 +3,7 @@ import { rateLimit } from "../lib/rateLimit";
 import {
   ACCESS_FEE_LABEL,
   ACCESS_FEE_PAISE,
+  confirmAccessOrderPaid,
   getRazorpayClient,
   getRazorpayKeyId,
   issueAccessToken,
@@ -109,37 +110,84 @@ router.post("/payments/access/verify", verifyLimit, async (req, res) => {
       res.status(503).json({ error: "Razorpay is not configured" });
       return;
     }
-    const orderId = String(req.body?.razorpay_order_id || "");
-    const paymentId = String(req.body?.razorpay_payment_id || "");
-    const signature = String(req.body?.razorpay_signature || "");
+    const orderId = String(req.body?.razorpay_order_id || "").trim();
+    const paymentId = String(req.body?.razorpay_payment_id || "").trim();
+    const signature = String(req.body?.razorpay_signature || "").trim();
     if (!orderId || !paymentId || !signature) {
       res.status(400).json({ error: "Missing payment details" });
       return;
     }
+
+    let trustedPaymentId = paymentId;
     if (!verifyPaymentSignature({ orderId, paymentId, signature })) {
-      res.status(400).json({ error: "Payment verification failed" });
-      return;
+      // Signature mismatch (key rotation / mobile quirks): confirm via Razorpay order API.
+      const confirmed = await confirmAccessOrderPaid(orderId);
+      if (!confirmed.ok || !confirmed.paymentId) {
+        res.status(400).json({
+          error: confirmed.error || "Payment verification failed",
+        });
+        return;
+      }
+      trustedPaymentId = confirmed.paymentId;
+    } else {
+      // Confirm order amount is still ₹1 (defense in depth)
+      const razorpay = getRazorpayClient();
+      const order = await razorpay.orders.fetch(orderId);
+      const amount = Number(order.amount);
+      if (amount !== ACCESS_FEE_PAISE || order.currency !== "INR") {
+        res.status(400).json({ error: "Unexpected payment amount" });
+        return;
+      }
     }
 
-    // Confirm order amount is still ₹1 (defense in depth)
-    const razorpay = getRazorpayClient();
-    const order = await razorpay.orders.fetch(orderId);
-    const amount = Number(order.amount);
-    if (amount !== ACCESS_FEE_PAISE || order.currency !== "INR") {
-      res.status(400).json({ error: "Unexpected payment amount" });
-      return;
-    }
-
-    const accessToken = issueAccessToken(paymentId, orderId);
+    const accessToken = issueAccessToken(trustedPaymentId, orderId);
     res.json({
       ok: true,
       accessToken,
       amountLabel: ACCESS_FEE_LABEL,
-      paymentId,
+      paymentId: trustedPaymentId,
     });
   } catch (err) {
     req.log?.error({ err }, "Razorpay verify failed");
     res.status(502).json({ error: "Could not verify payment. Please try again." });
+  }
+});
+
+/**
+ * After Checkout dismiss / UPI return: confirm the order was paid without relying
+ * on the client signature handler (often missing on mobile).
+ */
+router.post("/payments/access/confirm-order", verifyLimit, async (req, res) => {
+  try {
+    if (!razorpayConfigured()) {
+      res.status(503).json({ error: "Razorpay is not configured" });
+      return;
+    }
+    const orderId = String(req.body?.orderId || req.body?.razorpay_order_id || "").trim();
+    if (!orderId) {
+      res.status(400).json({ error: "Missing order id" });
+      return;
+    }
+    const confirmed = await confirmAccessOrderPaid(orderId);
+    if (!confirmed.ok || !confirmed.paymentId) {
+      res.status(402).json({
+        ok: false,
+        paid: false,
+        error: confirmed.error || "Payment not completed yet",
+      });
+      return;
+    }
+    const accessToken = issueAccessToken(confirmed.paymentId, orderId);
+    res.json({
+      ok: true,
+      paid: true,
+      accessToken,
+      amountLabel: ACCESS_FEE_LABEL,
+      paymentId: confirmed.paymentId,
+    });
+  } catch (err) {
+    req.log?.error({ err }, "Razorpay confirm-order failed");
+    res.status(502).json({ error: "Could not confirm payment. Please try again." });
   }
 });
 

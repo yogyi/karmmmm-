@@ -39,14 +39,57 @@ export function verifyPaymentSignature(input: {
   paymentId: string;
   signature: string;
 }): boolean {
+  const orderId = String(input.orderId || "").trim();
+  const paymentId = String(input.paymentId || "").trim();
+  const signature = String(input.signature || "").trim().toLowerCase();
+  if (!orderId || !paymentId || !signature) return false;
   const expected = crypto
     .createHmac("sha256", getRazorpaySecret())
-    .update(`${input.orderId}|${input.paymentId}`)
+    .update(`${orderId}|${paymentId}`)
     .digest("hex");
-  const a = Buffer.from(expected);
-  const b = Buffer.from(String(input.signature || ""));
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(signature, "utf8");
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+/** True when Razorpay reports the order as paid for our ₹1 access fee. */
+export async function confirmAccessOrderPaid(orderId: string): Promise<{
+  ok: boolean;
+  paymentId?: string;
+  error?: string;
+}> {
+  const id = String(orderId || "").trim();
+  if (!id) return { ok: false, error: "Missing order id" };
+
+  const razorpay = getRazorpayClient();
+  const order = await razorpay.orders.fetch(id);
+  const amount = Number(order.amount);
+  if (amount !== ACCESS_FEE_PAISE || order.currency !== "INR") {
+    return { ok: false, error: "Unexpected payment amount" };
+  }
+
+  // Prefer explicit paid status; also accept when a captured/authorized payment exists
+  // (mobile UPI sometimes returns to the app before signature handler runs).
+  const payments = await razorpay.orders.fetchPayments(id);
+  const items = Array.isArray((payments as { items?: unknown[] }).items)
+    ? ((payments as { items: Array<{ id?: string; status?: string }> }).items)
+    : [];
+  const successful = items.find((p) => {
+    const st = String(p.status || "").toLowerCase();
+    return st === "captured" || st === "authorized";
+  });
+
+  if (successful?.id) {
+    return { ok: true, paymentId: String(successful.id) };
+  }
+
+  const status = String(order.status || "").toLowerCase();
+  if (status === "paid") {
+    return { ok: true, paymentId: `order_${id}` };
+  }
+
+  return { ok: false, error: "Payment not completed yet" };
 }
 
 export function issueAccessToken(paymentId: string, orderId: string): string {
