@@ -16,6 +16,7 @@ interface ProductFormData {
   imageUrl: string;
   images: string[];
   inStock: boolean;
+  samplesAllowed: boolean;
   tags: string;
 }
 
@@ -31,6 +32,7 @@ interface ProductSubmitData {
   imageUrl: string;
   images: string[];
   inStock: boolean;
+  samplesAllowed: boolean;
   tags: string[];
 }
 
@@ -58,6 +60,7 @@ const DEFAULT_FORM: ProductFormData = {
   imageUrl: "",
   images: [],
   inStock: true,
+  samplesAllowed: false,
   tags: "",
 };
 
@@ -98,6 +101,7 @@ export function ProductFormModal({
           imageUrl: initialValues.imageUrl ?? "",
           images: initialValues.images ?? [],
           inStock: initialValues.inStock ?? true,
+          samplesAllowed: initialValues.samplesAllowed ?? false,
           tags: (initialValues.tags ?? "").toString(),
         });
       } else {
@@ -181,6 +185,7 @@ export function ProductFormModal({
         imageUrl: primaryImage,
         images: form.images,
         inStock: form.inStock,
+        samplesAllowed: form.samplesAllowed,
         tags: form.tags
           .split(",")
           .map((t) => t.trim())
@@ -437,6 +442,17 @@ export function ProductFormModal({
                 />
                 <span className="text-sm font-semibold text-secondary">In stock</span>
                 <span className="ml-auto text-xs text-muted-foreground">Visible to buyers</span>
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border/80 bg-white px-3.5 py-3 transition-colors hover:border-primary/30">
+                <input
+                  type="checkbox"
+                  checked={form.samplesAllowed}
+                  onChange={(e) => set("samplesAllowed", e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span className="text-sm font-semibold text-secondary">Samples available</span>
+                <span className="ml-auto text-xs text-muted-foreground">Buyers can request</span>
               </label>
             </section>
 

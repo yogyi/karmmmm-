@@ -139,6 +139,7 @@ export function Footer() {
                 { label: "Browse Products", path: "/products" },
                 { label: "Find Suppliers", path: "/suppliers" },
                 { label: "Request Quote", path: "/rfq/new" },
+                { label: "Sample orders", path: "/sample-orders" },
                 { label: "Buyer Central", path: "/buyer" },
               ].map((link) => (
                 <li key={link.path}>
@@ -167,7 +168,10 @@ export function Footer() {
                 { label: "CRM Leads", path: "/seller/leads" },
                 { label: "Shop Plans", path: "/seller/plans" },
                 ...(isSeller
-                  ? [{ label: "Incoming RFQs", path: "/rfq" }]
+                  ? [
+                      { label: "Incoming RFQs", path: "/rfq" },
+                      { label: "Sample orders", path: "/sample-orders" },
+                    ]
                   : []),
               ].map((link) => (
                 <li key={link.path}>

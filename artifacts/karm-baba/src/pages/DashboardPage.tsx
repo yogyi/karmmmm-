@@ -95,6 +95,7 @@ interface ProductRow {
   imageUrl: string;
   images?: string[];
   inStock: boolean;
+  samplesAllowed?: boolean;
   tags?: string[];
   featured?: boolean;
 }
@@ -465,7 +466,7 @@ export function DashboardPage() {
   async function handleCreate(data: {
     name: string; description: string; categoryId: number; customCategory?: string;
     minPrice: number; maxPrice: number; unit: string; minOrder: number;
-    imageUrl: string; images: string[]; inStock: boolean; tags: string[];
+    imageUrl: string; images: string[]; inStock: boolean; samplesAllowed: boolean; tags: string[];
   }) {
     if (supplierId == null) {
       throw new Error("No supplier shop is linked to this account");
@@ -490,7 +491,7 @@ export function DashboardPage() {
   async function handleUpdate(data: {
     name: string; description: string; categoryId: number; customCategory?: string;
     minPrice: number; maxPrice: number; unit: string; minOrder: number;
-    imageUrl: string; images: string[]; inStock: boolean; tags: string[];
+    imageUrl: string; images: string[]; inStock: boolean; samplesAllowed: boolean; tags: string[];
   }) {
     if (!editProduct) return;
     const { customCategory, ...product } = data;
@@ -545,6 +546,7 @@ export function DashboardPage() {
       imageUrl: product.imageUrl,
       images: product.images?.length ? product.images : [product.imageUrl],
       inStock: product.inStock,
+      samplesAllowed: Boolean((product as { samplesAllowed?: boolean }).samplesAllowed),
       tags: product.tags ?? [],
       featured: product.featured,
     };
@@ -716,6 +718,15 @@ export function DashboardPage() {
             >
               <FileText size={16} /> {isSupplier ? "Incoming RFQs" : "Post RFQ"}
             </button>
+            {isSupplier ? (
+              <button
+                type="button"
+                onClick={() => navigate("/sample-orders")}
+                className="inline-flex items-center justify-center gap-2 bg-white/15 text-white border border-white/25 min-h-11 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-white/25"
+              >
+                <Package size={16} /> Sample orders
+              </button>
+            ) : null}
           </>
         }
       />
@@ -993,6 +1004,7 @@ export function DashboardPage() {
                       ...(isSupplier
                         ? [
                             { label: "Incoming RFQs", path: "/rfq", icon: <Clock size={14} /> },
+                            { label: "Sample orders", path: "/sample-orders", icon: <Package size={14} /> },
                             { label: "CRM Leads", path: "/seller/leads", icon: <MessageSquare size={14} /> },
                             {
                               label: shareSlug ? "Open shareable card" : "Create shareable card",
@@ -1194,6 +1206,7 @@ export function DashboardPage() {
           imageUrl: editProduct.imageUrl,
           images: editProduct.images ?? [],
           inStock: editProduct.inStock,
+          samplesAllowed: editProduct.samplesAllowed ?? false,
           tags: (editProduct.tags ?? []).join(", "),
         } : undefined}
         loading={updateProduct.isPending}

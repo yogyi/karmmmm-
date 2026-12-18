@@ -15,6 +15,7 @@ import { requireClerkAuth } from "../lib/auth";
 import { canAccessSupplier, getAuthenticatedDbUser, isAdmin, isSellerOrAdmin } from "../lib/authorize";
 import { findOrCreateCategory, readCustomCategory } from "../lib/categories";
 import { hasGstApiVerifiedBadge, GST_API_VERIFIED_WHERE } from "../lib/supplierDto";
+import { isSampleEligible } from "../lib/sampleEligibility";
 
 const router: IRouter = Router();
 
@@ -35,9 +36,12 @@ async function enrichProduct(product: ProductRow) {
     }),
     prisma.category.findUnique({
       where: { id: product.categoryId },
-      select: { name: true },
+      select: { name: true, slug: true },
     }),
   ]);
+
+  const samplesAllowed = product.samplesAllowed === true;
+  const tags = product.tags ?? [];
 
   return {
     ...product,
@@ -49,7 +53,14 @@ async function enrichProduct(product: ProductRow) {
     supplierLocation: supplier?.location ?? null,
     categoryName: category?.name ?? null,
     images: product.images ?? [],
-    tags: product.tags ?? [],
+    tags,
+    samplesAllowed,
+    sampleEligible: isSampleEligible({
+      inStock: product.inStock,
+      samplesAllowed,
+      tags,
+      categorySlug: category?.slug ?? null,
+    }),
     createdAt: product.createdAt.toISOString(),
   };
 }
@@ -287,11 +298,25 @@ router.post("/products", requireClerkAuth, async (req, res): Promise<void> => {
       ? (parsed.data as { rating?: number }).rating
       : null;
 
+  const categoryForSamples = await prisma.category.findUnique({
+    where: { id: parsed.data.categoryId },
+    select: { slug: true },
+  });
+  const tagsForSamples = parsed.data.tags ?? [];
+  let samplesAllowed = parsed.data.samplesAllowed === true;
+  if (
+    categoryForSamples?.slug === "automotive" ||
+    tagsForSamples.some((t) => /car|automotive|vehicle/i.test(String(t)))
+  ) {
+    samplesAllowed = false;
+  }
+
   const product = await prisma.product.create({
     data: {
       ...createData,
+      samplesAllowed,
       images: parsed.data.images ?? [],
-      tags: parsed.data.tags ?? [],
+      tags: tagsForSamples,
       rating: rating ?? undefined,
     },
   });
@@ -388,11 +413,30 @@ router.patch("/products/:id", requireClerkAuth, async (req, res): Promise<void> 
     data.tags = updateBody.tags.filter((x): x is string => typeof x === "string");
   }
   if (typeof updateBody.inStock === "boolean") data.inStock = updateBody.inStock;
+  if (typeof updateBody.samplesAllowed === "boolean") {
+    data.samplesAllowed = updateBody.samplesAllowed;
+  }
   if ("featured" in data && data.featured != null && !isAdmin(dbUser)) {
     delete data.featured;
   }
   const rating = (parsed.data as { rating?: number }).rating;
   if (rating != null) data.rating = rating;
+
+  const nextCategoryId = resolvedCategoryId ?? existing.categoryId;
+  const nextTags =
+    Array.isArray(updateBody.tags)
+      ? updateBody.tags.filter((x): x is string => typeof x === "string")
+      : existing.tags;
+  const cat = await prisma.category.findUnique({
+    where: { id: nextCategoryId },
+    select: { slug: true },
+  });
+  if (
+    cat?.slug === "automotive" ||
+    nextTags.some((t) => /car|automotive|vehicle/i.test(String(t)))
+  ) {
+    data.samplesAllowed = false;
+  }
 
   const product = await prisma.product.update({
     where: { id: params.data.id },

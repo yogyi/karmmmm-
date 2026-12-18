@@ -19,5 +19,6 @@ export interface ProductInput {
   images?: string[];
   inStock?: boolean;
   featured?: boolean;
+  samplesAllowed?: boolean;
   tags?: string[];
 }

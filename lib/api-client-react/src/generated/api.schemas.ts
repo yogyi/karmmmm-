@@ -47,6 +47,8 @@ export interface Product {
   rating?: number | null;
   reviewCount?: number;
   tags?: string[];
+  samplesAllowed?: boolean;
+  sampleEligible?: boolean;
   createdAt: string;
 }
 
@@ -63,6 +65,7 @@ export interface ProductInput {
   images?: string[];
   inStock?: boolean;
   featured?: boolean;
+  samplesAllowed?: boolean;
   tags?: string[];
 }
 
@@ -76,6 +79,7 @@ export interface ProductUpdate {
   imageUrl?: string;
   inStock?: boolean;
   featured?: boolean;
+  samplesAllowed?: boolean;
 }
 
 export interface ProductListResponse {

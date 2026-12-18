@@ -12,6 +12,7 @@ import storageRouter, { storagePublicRouter } from "./storage";
 import leadsRouter from "./leads";
 import shopRouter from "./shop";
 import paymentsRouter from "./payments";
+import sampleOrdersRouter from "./sampleOrders";
 
 const router: IRouter = Router();
 
@@ -29,6 +30,7 @@ router.use(paymentsRouter); // ₹1 Razorpay gate before login/signup (public)
 // Auth-gated areas (defense in depth — routes also re-check Clerk)
 router.use(requireClerkAuth);
 router.use(rfqRouter);
+router.use(sampleOrdersRouter);
 router.use(usersRouter);
 router.use(storageRouter);
 router.use(leadsRouter);

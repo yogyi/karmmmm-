@@ -277,6 +277,7 @@ export function BuyerCentralPage() {
                   { label: "Browse all products", path: "/products" },
                   { label: "Verified suppliers", path: "/suppliers?verified=true" },
                   { label: "My shortlist", path: "/shortlist" },
+                  { label: "My sample orders", path: "/sample-orders" },
                   { label: "Post a new RFQ", path: "/rfq/new" },
                 ].map((l) => (
                   <button

@@ -68,6 +68,8 @@ export const ListProductsResponse = zod.object({
   "rating": zod.number().nullish(),
   "reviewCount": zod.number().optional(),
   "tags": zod.array(zod.string()).optional(),
+  "samplesAllowed": zod.boolean().optional(),
+  "sampleEligible": zod.boolean().optional(),
   "createdAt": zod.string()
 })),
   "total": zod.number(),
@@ -92,6 +94,7 @@ export const CreateProductBody = zod.object({
   "images": zod.array(zod.string()).optional(),
   "inStock": zod.boolean().optional(),
   "featured": zod.boolean().optional(),
+  "samplesAllowed": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional()
 })
 
@@ -119,6 +122,8 @@ export const GetFeaturedProductsResponseItem = zod.object({
   "rating": zod.number().nullish(),
   "reviewCount": zod.number().optional(),
   "tags": zod.array(zod.string()).optional(),
+  "samplesAllowed": zod.boolean().optional(),
+  "sampleEligible": zod.boolean().optional(),
   "createdAt": zod.string()
 })
 export const GetFeaturedProductsResponse = zod.array(GetFeaturedProductsResponseItem)
@@ -151,6 +156,8 @@ export const GetProductResponse = zod.object({
   "rating": zod.number().nullish(),
   "reviewCount": zod.number().optional(),
   "tags": zod.array(zod.string()).optional(),
+  "samplesAllowed": zod.boolean().optional(),
+  "sampleEligible": zod.boolean().optional(),
   "createdAt": zod.string()
 })
 
@@ -171,7 +178,8 @@ export const UpdateProductBody = zod.object({
   "minOrder": zod.number().optional(),
   "imageUrl": zod.string().optional(),
   "inStock": zod.boolean().optional(),
-  "featured": zod.boolean().optional()
+  "featured": zod.boolean().optional(),
+  "samplesAllowed": zod.boolean().optional()
 })
 
 export const UpdateProductResponse = zod.object({
@@ -194,6 +202,8 @@ export const UpdateProductResponse = zod.object({
   "rating": zod.number().nullish(),
   "reviewCount": zod.number().optional(),
   "tags": zod.array(zod.string()).optional(),
+  "samplesAllowed": zod.boolean().optional(),
+  "sampleEligible": zod.boolean().optional(),
   "createdAt": zod.string()
 })
 

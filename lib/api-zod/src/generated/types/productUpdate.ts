@@ -16,4 +16,5 @@ export interface ProductUpdate {
   imageUrl?: string;
   inStock?: boolean;
   featured?: boolean;
+  samplesAllowed?: boolean;
 }

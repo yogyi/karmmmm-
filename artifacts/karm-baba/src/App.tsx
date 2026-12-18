@@ -18,6 +18,8 @@ import { SupplierDetailPage } from "@/pages/SupplierDetailPage";
 import { RfqNewPage } from "@/pages/RfqNewPage";
 import { RfqListPage } from "@/pages/RfqListPage";
 import { RfqDetailPage } from "@/pages/RfqDetailPage";
+import { SampleOrdersListPage } from "@/pages/SampleOrdersListPage";
+import { SampleOrderDetailPage } from "@/pages/SampleOrderDetailPage";
 import { ShortlistPage } from "@/pages/ShortlistPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -79,6 +81,8 @@ function Router() {
       <Route path="/rfq/new" component={() => <PageLayout><RfqNewPage /></PageLayout>} />
       <Route path="/rfq/:id" component={({ params }) => <PageLayout><RfqDetailPage params={params} /></PageLayout>} />
       <Route path="/rfq" component={() => <PageLayout><RfqListPage /></PageLayout>} />
+      <Route path="/sample-orders/:id" component={({ params }) => <PageLayout><SampleOrderDetailPage params={params} /></PageLayout>} />
+      <Route path="/sample-orders" component={() => <PageLayout><SampleOrdersListPage /></PageLayout>} />
       <Route path="/shortlist" component={() => <PageLayout><ShortlistPage /></PageLayout>} />
       <Route path="/buyer/verify" component={() => <AuthLayout><BuyerVerifyPage /></AuthLayout>} />
       <Route path="/buyer" component={() => <PageLayout><BuyerCentralPage /></PageLayout>} />

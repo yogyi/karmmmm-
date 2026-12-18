@@ -319,6 +319,7 @@ export function Header() {
               { label: "Plans", path: "/seller/plans" },
               { label: "Verification", path: "/seller/verify" },
               { label: "Incoming RFQs", path: "/rfq" },
+              { label: "Samples", path: "/sample-orders" },
             ].map((item) => {
               const active = isNavActive(item.path);
               return (
@@ -615,6 +616,11 @@ export function Header() {
                       path: buyerVerifyPending ? "/buyer/verify" : "/rfq",
                       icon: <FileText size={13} />,
                     },
+                    {
+                      label: "Samples",
+                      path: "/sample-orders",
+                      icon: <Package size={13} />,
+                    },
                     { label: "Shortlist", path: "/shortlist", icon: <Heart size={13} /> },
                   ]
                 : [
@@ -675,6 +681,7 @@ export function Header() {
                     label: buyerVerifyPending ? "Complete setup for RFQs" : "My RFQs",
                     path: buyerVerifyPending ? "/buyer/verify" : "/rfq",
                   },
+                  { label: "Sample orders", path: "/sample-orders" },
                   { label: "Shortlist", path: "/shortlist" },
                 ]
               : isLoggedIn && isSeller
@@ -686,11 +693,13 @@ export function Header() {
                     { label: "Plans", path: "/seller/plans" },
                     { label: "Verification", path: "/seller/verify" },
                     { label: "RFQs", path: "/rfq" },
+                    { label: "Sample orders", path: "/sample-orders" },
                   ]
                 : [
                     { label: "All Products", path: "/products" },
                     { label: "Suppliers", path: "/suppliers" },
                     { label: "Request quote", path: "/rfq/new" },
+                    { label: "Sample orders", path: "/sample-orders" },
                     { label: "Shortlist", path: "/shortlist" },
                   ]
             ).map((item) => (

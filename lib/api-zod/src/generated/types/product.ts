@@ -31,5 +31,7 @@ export interface Product {
   rating?: number | null;
   reviewCount?: number;
   tags?: string[];
+  samplesAllowed?: boolean;
+  sampleEligible?: boolean;
   createdAt: string;
 }

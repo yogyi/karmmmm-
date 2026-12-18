@@ -1026,6 +1026,11 @@ components:
           type: array
           items:
             type: string
+        samplesAllowed:
+          type: boolean
+        sampleEligible:
+          type: boolean
+          description: Computed — samplesAllowed, in stock, and not automotive/cars
         createdAt:
           type: string
 
@@ -1059,6 +1064,8 @@ components:
           type: boolean
         featured:
           type: boolean
+        samplesAllowed:
+          type: boolean
         tags:
           type: array
           items:
@@ -1084,6 +1091,8 @@ components:
         inStock:
           type: boolean
         featured:
+          type: boolean
+        samplesAllowed:
           type: boolean
 
     ProductListResponse:

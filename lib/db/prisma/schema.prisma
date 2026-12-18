@@ -55,9 +55,10 @@ model User {
   createdAt                     DateTime  @default(now()) @map("created_at")
 
   supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  rfqs     Rfq[]     @relation("RfqBuyer")
-  reviews  Review[]  @relation("ReviewAuthor")
-  leads    Lead[]    @relation("LeadBuyer")
+  rfqs         Rfq[]         @relation("RfqBuyer")
+  reviews      Review[]      @relation("ReviewAuthor")
+  leads        Lead[]        @relation("LeadBuyer")
+  sampleOrders SampleOrder[] @relation("SampleOrderBuyer")
 
   @@map("users")
 }
@@ -130,35 +131,78 @@ model Supplier {
   subscription ShopSubscription?
   leads        Lead[]
   crmDeals     CrmDeal[]
+  sampleOrders SampleOrder[]
 
   @@map("suppliers")
 }
 
 model Product {
-  id          Int      @id @default(autoincrement())
-  name        String
-  description String?
-  supplierId  Int      @map("supplier_id")
-  categoryId  Int      @map("category_id")
-  minPrice    Decimal  @map("min_price") @db.Decimal(12, 2)
-  maxPrice    Decimal  @map("max_price") @db.Decimal(12, 2)
-  unit        String
-  minOrder    Int      @default(1) @map("min_order")
-  imageUrl    String   @map("image_url")
-  images      String[] @default([])
-  inStock     Boolean  @default(true) @map("in_stock")
-  featured    Boolean  @default(false)
-  rating      Decimal? @db.Decimal(3, 2)
-  reviewCount Int      @default(0) @map("review_count")
-  tags        String[] @default([])
-  createdAt   DateTime @default(now()) @map("created_at")
+  id             Int      @id @default(autoincrement())
+  name           String
+  description    String?
+  supplierId     Int      @map("supplier_id")
+  categoryId     Int      @map("category_id")
+  minPrice       Decimal  @map("min_price") @db.Decimal(12, 2)
+  maxPrice       Decimal  @map("max_price") @db.Decimal(12, 2)
+  unit           String
+  minOrder       Int      @default(1) @map("min_order")
+  imageUrl       String   @map("image_url")
+  images         String[] @default([])
+  inStock        Boolean  @default(true) @map("in_stock")
+  featured       Boolean  @default(false)
+  /// Seller opt-in: buyers may request a physical sample for this listing.
+  samplesAllowed Boolean  @default(false) @map("samples_allowed")
+  rating         Decimal? @db.Decimal(3, 2)
+  reviewCount    Int      @default(0) @map("review_count")
+  tags           String[] @default([])
+  createdAt      DateTime @default(now()) @map("created_at")
 
-  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  rfqs     Rfq[]
-  reviews  Review[]
+  supplier     Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  rfqs         Rfq[]
+  reviews      Review[]
+  sampleOrders SampleOrder[]
 
   @@map("products")
+}
+
+/// Sample request lifecycle: pending → accepted → shipped → delivered | rejected | cancelled.
+model SampleOrder {
+  id              Int       @id @default(autoincrement())
+  productId       Int       @map("product_id")
+  productName     String    @map("product_name")
+  supplierId      Int       @map("supplier_id")
+  supplierName    String    @map("supplier_name")
+  buyerId         Int       @map("buyer_id")
+  buyerName       String    @map("buyer_name")
+  buyerEmail      String    @map("buyer_email")
+  quantity        Int       @default(1)
+  unit            String
+  note            String?
+  shipName        String    @map("ship_name")
+  shipPhone       String    @map("ship_phone")
+  shipAddress     String    @map("ship_address")
+  shipCity        String    @map("ship_city")
+  shipState       String    @map("ship_state")
+  shipPincode     String    @map("ship_pincode")
+  /// pending | accepted | shipped | delivered | rejected | cancelled
+  status          String    @default("pending")
+  sellerMessage   String?   @map("seller_message")
+  courierName     String?   @map("courier_name")
+  trackingNumber  String?   @map("tracking_number")
+  shippedAt       DateTime? @map("shipped_at")
+  deliveredAt     DateTime? @map("delivered_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  buyer    User     @relation("SampleOrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+
+  @@index([buyerId, status])
+  @@index([supplierId, status])
+  @@index([productId])
+  @@map("sample_orders")
 }
 
 /// RFQ lifecycle: pending → responded → pending_confirm (buyer accepted, seller must confirm) → accepted | rejected.

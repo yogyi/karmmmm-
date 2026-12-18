@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { useAuth as useClerkAuth } from "@clerk/react";
 import { CheckCircle, ChevronLeft, Package, Pencil, Send, Star, AlertCircle, Shield, Truck, Clock, Tag, Heart } from "lucide-react";
 import { motion } from "framer-motion";
 import { useGetProduct, useListReviews, useCreateRfq, useCreateReview, useListProducts, getGetRfqQueryKey, getGetProductQueryKey, getListProductsQueryKey } from "@workspace/api-client-react";
@@ -12,6 +13,7 @@ import { ProductImage, resolveProductImageUrl } from "@/components/ProductImage"
 import { invalidateRfqQueries } from "@/lib/rfqQueries";
 import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
 import { formatPriceRange } from "@/lib/utils";
+import { createSampleOrder } from "@/lib/sampleOrders";
 
 function hasProductReviews(product: { rating?: number | null; reviewCount?: number | null }) {
   return product.reviewCount != null && product.reviewCount > 0 && product.rating != null;
@@ -20,6 +22,7 @@ function hasProductReviews(product: { rating?: number | null; reviewCount?: numb
 export function ProductDetailPage({ params }: { params: { id: string } }) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
+  const { getToken } = useClerkAuth();
   const qc = useQueryClient();
   const rfqDialogRef = useRef<HTMLDivElement>(null);
 
@@ -49,11 +52,28 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   const [rfqForm, setRfqForm] = useState({ quantity: "", unit: product?.unit ?? "piece", targetPrice: "", description: "", buyerName: user?.name ?? "", buyerEmail: user?.email ?? "" });
   const [rfqSuccess, setRfqSuccess] = useState(false);
   const [rfqError, setRfqError] = useState("");
+  const [sampleOpen, setSampleOpen] = useState(false);
+  const [sampleSuccess, setSampleSuccess] = useState(false);
+  const [sampleError, setSampleError] = useState("");
+  const [samplePending, setSamplePending] = useState(false);
+  const [sampleForm, setSampleForm] = useState({
+    quantity: "1",
+    note: "",
+    shipName: user?.name ?? "",
+    shipPhone: "",
+    shipAddress: "",
+    shipCity: "",
+    shipState: "",
+    shipPincode: "",
+  });
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: "" });
   const [reviewMsg, setReviewMsg] = useState("");
 
   const createRfq = useCreateRfq();
   const createReview = useCreateReview();
+  const sampleEligible = Boolean(
+    (product as { sampleEligible?: boolean } | undefined)?.sampleEligible,
+  );
   const isOwnListing =
     isSeller &&
     product != null &&
@@ -137,6 +157,52 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
           ? "Please sign in to send an RFQ."
           : msg.replace(/^HTTP \d+ [^:]+:\s*/, "") || "Failed to send RFQ. Please try again.",
       );
+    }
+  }
+
+  async function handleSampleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSampleError("");
+    if (!user || user.id <= 0) {
+      setSampleError("Please sign in to request a sample.");
+      return;
+    }
+    if (!product?.id) return;
+    const {
+      quantity,
+      note,
+      shipName,
+      shipPhone,
+      shipAddress,
+      shipCity,
+      shipState,
+      shipPincode,
+    } = sampleForm;
+    if (!shipName || !shipPhone || !shipAddress || !shipCity || !shipState || !shipPincode) {
+      setSampleError("Please fill all ship-to fields.");
+      return;
+    }
+    setSamplePending(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Please sign in to request a sample.");
+      await createSampleOrder(token, {
+        productId: product.id,
+        quantity: Math.max(1, Math.min(5, Number(quantity) || 1)),
+        note: note || undefined,
+        buyerName: user.name,
+        shipName,
+        shipPhone,
+        shipAddress,
+        shipCity,
+        shipState,
+        shipPincode,
+      });
+      setSampleSuccess(true);
+    } catch (err) {
+      setSampleError(err instanceof Error ? err.message : "Failed to request sample.");
+    } finally {
+      setSamplePending(false);
     }
   }
 
@@ -429,29 +495,51 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
               )}
             </div>
           ) : (
-            <div className="flex gap-2 min-w-0">
-              <button
-                onClick={() => {
-                  if (!user || user.id <= 0) {
-                    navigate(
-                      `/login?mode=buyer&redirect=${encodeURIComponent(`/products/${product.id}`)}`,
-                    );
-                    return;
-                  }
-                  setRfqOpen(true);
-                }}
-                className="flex-1 min-w-0 bg-primary hover:bg-primary/90 text-white py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all hover:shadow-xl hover:shadow-primary/25 hover:-translate-y-0.5"
-              >
-                <Send size={18} className="shrink-0" />
-                <span className="truncate">Request quote</span>
-              </button>
-              <button
-                onClick={() => toggle(product.id)}
-                className={`px-4 rounded-2xl border font-semibold transition-colors ${has(product.id) ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}
-                title="Save to shortlist"
-              >
-                <Heart size={18} className={has(product.id) ? "fill-primary" : ""} />
-              </button>
+            <div className="flex flex-col gap-2 min-w-0">
+              <div className="flex gap-2 min-w-0">
+                <button
+                  onClick={() => {
+                    if (!user || user.id <= 0) {
+                      navigate(
+                        `/login?mode=buyer&redirect=${encodeURIComponent(`/products/${product.id}`)}`,
+                      );
+                      return;
+                    }
+                    setRfqOpen(true);
+                  }}
+                  className="flex-1 min-w-0 bg-primary hover:bg-primary/90 text-white py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all hover:shadow-xl hover:shadow-primary/25 hover:-translate-y-0.5"
+                >
+                  <Send size={18} className="shrink-0" />
+                  <span className="truncate">Request quote</span>
+                </button>
+                <button
+                  onClick={() => toggle(product.id)}
+                  className={`px-4 rounded-2xl border font-semibold transition-colors ${has(product.id) ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}
+                  title="Save to shortlist"
+                >
+                  <Heart size={18} className={has(product.id) ? "fill-primary" : ""} />
+                </button>
+              </div>
+              {sampleEligible && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!user || user.id <= 0) {
+                      navigate(
+                        `/login?mode=buyer&redirect=${encodeURIComponent(`/products/${product.id}`)}`,
+                      );
+                      return;
+                    }
+                    setSampleOpen(true);
+                    setSampleSuccess(false);
+                    setSampleError("");
+                  }}
+                  className="w-full border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Package size={16} className="shrink-0" />
+                  Request sample
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -698,6 +786,222 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                     <button type="button" onClick={() => setRfqOpen(false)} className="flex-1 border border-border py-3 rounded-xl text-sm font-semibold hover:bg-muted transition-colors">Cancel</button>
                     <button type="submit" disabled={createRfq.isPending} className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5">
                       {createRfq.isPending ? "Sending..." : <><Send size={14} /> Send RFQ</>}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
+          </motion.div>
+        </div>
+      )}
+
+      {/* Sample request modal */}
+      {sampleOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setSampleOpen(false);
+              setSampleSuccess(false);
+            }
+          }}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sample-dialog-title"
+            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto"
+          >
+            {sampleSuccess ? (
+              <div className="text-center py-8">
+                <div className="w-16 h-16 bg-green-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle size={36} className="text-green-500" />
+                </div>
+                <h3 id="sample-dialog-title" className="font-heading text-xl font-bold mb-2">
+                  Sample requested
+                </h3>
+                <p className="text-muted-foreground text-sm mb-6 max-w-xs mx-auto">
+                  The supplier can accept and ship your sample. Track it under My sample orders.
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSampleOpen(false);
+                      setSampleSuccess(false);
+                    }}
+                    className="flex-1 border border-border py-2.5 rounded-xl text-sm font-semibold hover:bg-muted"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/sample-orders")}
+                    className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm font-semibold"
+                  >
+                    View samples
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between mb-5">
+                  <div>
+                    <h3 id="sample-dialog-title" className="font-heading text-lg font-bold">
+                      Request sample
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Small quantity only (1–5 {product.unit})
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close sample dialog"
+                    onClick={() => setSampleOpen(false)}
+                    className="min-w-11 min-h-11 rounded-xl hover:bg-muted flex items-center justify-center text-muted-foreground"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="bg-accent rounded-xl p-3 mb-5 border border-accent-border">
+                  <div className="text-xs text-muted-foreground mb-0.5">Product</div>
+                  <div className="text-sm font-semibold">{product.name}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{product.supplierName}</div>
+                </div>
+                <form onSubmit={handleSampleSubmit} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                      Quantity (1–5)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={sampleForm.quantity}
+                      onChange={(e) =>
+                        setSampleForm((f) => ({ ...f, quantity: e.target.value }))
+                      }
+                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                      Ship-to name *
+                    </label>
+                    <input
+                      value={sampleForm.shipName}
+                      onChange={(e) =>
+                        setSampleForm((f) => ({ ...f, shipName: e.target.value }))
+                      }
+                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                      Phone *
+                    </label>
+                    <input
+                      value={sampleForm.shipPhone}
+                      onChange={(e) =>
+                        setSampleForm((f) => ({ ...f, shipPhone: e.target.value }))
+                      }
+                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                      Address *
+                    </label>
+                    <textarea
+                      value={sampleForm.shipAddress}
+                      onChange={(e) =>
+                        setSampleForm((f) => ({ ...f, shipAddress: e.target.value }))
+                      }
+                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary resize-none"
+                      rows={2}
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                        City *
+                      </label>
+                      <input
+                        value={sampleForm.shipCity}
+                        onChange={(e) =>
+                          setSampleForm((f) => ({ ...f, shipCity: e.target.value }))
+                        }
+                        className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                        State *
+                      </label>
+                      <input
+                        value={sampleForm.shipState}
+                        onChange={(e) =>
+                          setSampleForm((f) => ({ ...f, shipState: e.target.value }))
+                        }
+                        className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                      Pincode *
+                    </label>
+                    <input
+                      value={sampleForm.shipPincode}
+                      onChange={(e) =>
+                        setSampleForm((f) => ({ ...f, shipPincode: e.target.value }))
+                      }
+                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                      Note (optional)
+                    </label>
+                    <textarea
+                      value={sampleForm.note}
+                      onChange={(e) =>
+                        setSampleForm((f) => ({ ...f, note: e.target.value }))
+                      }
+                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary resize-none"
+                      rows={2}
+                      placeholder="Preferred size, pack, etc."
+                    />
+                  </div>
+                  {sampleError && (
+                    <div className="flex items-center gap-2 text-destructive text-sm bg-red-50 p-3 rounded-xl border border-red-200">
+                      <AlertCircle size={14} className="flex-shrink-0" /> {sampleError}
+                    </div>
+                  )}
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSampleOpen(false)}
+                      className="flex-1 border border-border py-3 rounded-xl text-sm font-semibold hover:bg-muted"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={samplePending}
+                      className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-1.5"
+                    >
+                      {samplePending ? "Sending..." : <><Package size={14} /> Request sample</>}
                     </button>
                   </div>
                 </form>
