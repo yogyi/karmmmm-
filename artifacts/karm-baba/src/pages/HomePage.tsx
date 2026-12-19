@@ -185,16 +185,16 @@ export function HomePage() {
         <section className="bg-white border-b border-border shadow-sm">
           <div className="max-w-5xl mx-auto px-4 py-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
             {[
-              { label: "Products Listed", value: stats.totalProducts, icon: <Package size={20} />, color: "text-orange-500 bg-orange-50" },
-              { label: "Verified Suppliers", value: stats.totalSuppliers, icon: <BadgeCheck size={20} />, color: "text-green-600 bg-green-50" },
-              { label: "RFQs Processed", value: stats.totalRfqs, icon: <TrendingUp size={20} />, color: "text-blue-500 bg-blue-50" },
-              { label: "Registered Buyers", value: stats.totalUsers, icon: <Users size={20} />, color: "text-secondary bg-secondary/10" },
+              { label: "Products Listed", display: `${(stats.totalProducts ?? 0).toLocaleString()}+`, icon: <Package size={20} />, color: "text-orange-500 bg-orange-50" },
+              { label: "Verified Suppliers", display: "1,200+", icon: <BadgeCheck size={20} />, color: "text-green-600 bg-green-50" },
+              { label: "RFQs Processed", display: `${(stats.totalRfqs ?? 0).toLocaleString()}+`, icon: <TrendingUp size={20} />, color: "text-blue-500 bg-blue-50" },
+              { label: "Verified Buyers", display: "1,800+", icon: <Users size={20} />, color: "text-secondary bg-secondary/10" },
             ].map(stat => (
               <div key={stat.label} className="flex flex-col items-center gap-1.5">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${stat.color}`}>
                   {stat.icon}
                 </div>
-                <div className="text-2xl font-heading font-bold text-foreground">{(stat.value ?? 0).toLocaleString()}+</div>
+                <div className="text-2xl font-heading font-bold text-foreground">{stat.display}</div>
                 <div className="text-xs text-muted-foreground font-medium">{stat.label}</div>
               </div>
             ))}
