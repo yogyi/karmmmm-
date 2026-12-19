@@ -392,6 +392,25 @@ router.post("/rfq", requireClerkAuth, async (req, res): Promise<void> => {
     console.warn("Failed to create CRM lead from RFQ", err);
   }
 
+  try {
+    const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
+    await notifyIfMaharaniRiceOrder(
+      { supplierId: rfq.supplierId, productId: rfq.productId },
+      {
+        kind: "rfq",
+        productName: rfq.productName,
+        quantity: rfq.quantity,
+        unit: rfq.unit,
+        buyerName: rfq.buyerName,
+        buyerEmail: rfq.buyerEmail,
+        message: rfq.description,
+        referenceId: `RFQ-${rfq.id}`,
+      },
+    );
+  } catch (err) {
+    console.warn("Failed to email Maharani Rice RFQ", err);
+  }
+
   res.status(201).json(GetRfqResponse.parse(formatForViewer(rfq, dbUser)));
 });
 

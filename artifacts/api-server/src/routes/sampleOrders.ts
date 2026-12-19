@@ -243,6 +243,27 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
     },
   });
 
+  try {
+    const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
+    await notifyIfMaharaniRiceOrder(
+      { supplierId: row.supplierId, productId: row.productId },
+      {
+        kind: "sample",
+        productName: row.productName,
+        quantity: row.quantity,
+        unit: row.unit,
+        buyerName: row.buyerName,
+        buyerEmail: row.buyerEmail,
+        buyerPhone: row.shipPhone,
+        message: row.note,
+        shipTo: `${row.shipName}, ${row.shipPhone}, ${row.shipAddress}, ${row.shipCity}, ${row.shipState} ${row.shipPincode}`,
+        referenceId: `SAMPLE-${row.id}`,
+      },
+    );
+  } catch (err) {
+    console.warn("Failed to email Maharani Rice sample order", err);
+  }
+
   res.status(201).json(formatSample(row));
 });
 

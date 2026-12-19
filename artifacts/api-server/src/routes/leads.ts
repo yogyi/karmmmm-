@@ -147,6 +147,24 @@ router.post("/leads/public", requireClerkAuth, publicLeadLimiter, async (req, re
       comments: body.message?.trim() || null,
       leadSource: "share_card",
     });
+    try {
+      const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
+      await notifyIfMaharaniRiceOrder(
+        { supplierId },
+        {
+          kind: "inquiry",
+          productName: body.productInterest?.trim() || null,
+          buyerName: body.name.trim(),
+          buyerEmail: body.email?.trim() || null,
+          buyerPhone: body.phone?.trim() || null,
+          company: body.company?.trim() || null,
+          message: body.message?.trim() || null,
+          referenceId: lead.karmId,
+        },
+      );
+    } catch (err) {
+      console.warn("Failed to email Maharani Rice inquiry", err);
+    }
     res.status(201).json({
       ok: true,
       karmId: lead.karmId,

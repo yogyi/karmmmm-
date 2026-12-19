@@ -38,12 +38,12 @@ export async function sendMail(
       if (!res.ok) {
         const body = await res.text().catch(() => "");
         logger.error({ status: res.status, body }, "Resend email failed");
-        return { ok: false, error: "Could not send verification email. Try again shortly." };
+        return { ok: false, error: "Could not send email. Try again shortly." };
       }
       return { ok: true, mode: "resend" };
     } catch (err) {
       logger.error({ err }, "Resend email request error");
-      return { ok: false, error: "Could not send verification email. Try again shortly." };
+      return { ok: false, error: "Could not send email. Try again shortly." };
     }
   }
 
