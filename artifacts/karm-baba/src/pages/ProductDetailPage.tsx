@@ -190,6 +190,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
         const quote = await quoteSampleFreight(token, {
           country: sampleForm.shipCountry,
           state: sampleForm.shipState,
+          city: sampleForm.shipCity,
           pincode: sampleForm.shipPincode,
           quantity: qty,
         });
@@ -206,6 +207,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
     sampleForm.quantity,
     sampleForm.shipCountry,
     sampleForm.shipState,
+    sampleForm.shipCity,
     sampleForm.shipPincode,
     getToken,
   ]);
@@ -940,7 +942,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                       Request sample
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Minimum sample is {SAMPLE_GRAM_MIN}–{SAMPLE_GRAM_MAX} grams. Freight is charged by delivery location.
+                      Samples are free ({SAMPLE_GRAM_MIN}–{SAMPLE_GRAM_MAX} grams). Freight is charged by delivery zone.
                     </p>
                   </div>
                   <button

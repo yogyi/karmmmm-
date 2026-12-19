@@ -161,6 +161,7 @@ router.post("/sample-orders/freight-quote", requireClerkAuth, async (req, res): 
   const quote = quoteSampleFreight({
     country: typeof req.body?.country === "string" ? req.body.country : "India",
     state: typeof req.body?.state === "string" ? req.body.state : "",
+    city: typeof req.body?.city === "string" ? req.body.city : "",
     pincode: typeof req.body?.pincode === "string" ? req.body.pincode : "",
     quantity: typeof req.body?.quantity === "number" ? req.body.quantity : Number(req.body?.quantity ?? 250),
   });
@@ -324,6 +325,7 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
   const quote = quoteSampleFreight({
     country: shipCountry,
     state: shipState,
+    city: shipCity,
     pincode: shipPincode,
     quantity,
   });

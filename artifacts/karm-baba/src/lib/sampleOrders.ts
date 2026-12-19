@@ -104,7 +104,7 @@ export function getSampleOrder(token: string, id: number) {
 
 export function quoteSampleFreight(
   token: string,
-  data: { country: string; state: string; pincode: string; quantity: number },
+  data: { country: string; state: string; city: string; pincode: string; quantity: number },
 ) {
   return sampleFetch<SampleFreightQuote>(`/api/sample-orders/freight-quote`, token, {
     method: "POST",
