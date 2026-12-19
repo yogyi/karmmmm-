@@ -148,22 +148,23 @@ router.post("/leads/public", requireClerkAuth, publicLeadLimiter, async (req, re
       leadSource: "share_card",
     });
     try {
+      const listing = { supplierId };
+      const mail = {
+        kind: "inquiry" as const,
+        productName: body.productInterest?.trim() || null,
+        buyerName: body.name.trim(),
+        buyerEmail: body.email?.trim() || null,
+        buyerPhone: body.phone?.trim() || null,
+        company: body.company?.trim() || null,
+        message: body.message?.trim() || null,
+        referenceId: lead.karmId,
+      };
       const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
-      await notifyIfMaharaniRiceOrder(
-        { supplierId },
-        {
-          kind: "inquiry",
-          productName: body.productInterest?.trim() || null,
-          buyerName: body.name.trim(),
-          buyerEmail: body.email?.trim() || null,
-          buyerPhone: body.phone?.trim() || null,
-          company: body.company?.trim() || null,
-          message: body.message?.trim() || null,
-          referenceId: lead.karmId,
-        },
-      );
+      await notifyIfMaharaniRiceOrder(listing, mail);
+      const { notifyIfNmFoodsOrder } = await import("../lib/nmFoodsOrderMail");
+      await notifyIfNmFoodsOrder(listing, mail);
     } catch (err) {
-      console.warn("Failed to email Maharani Rice inquiry", err);
+      console.warn("Failed to email listing inquiry", err);
     }
     res.status(201).json({
       ok: true,

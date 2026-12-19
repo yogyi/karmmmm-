@@ -131,24 +131,25 @@ async function markSampleFreightPaid(
 
 async function notifyPaidSample(row: SampleRow): Promise<void> {
   try {
+    const listing = { supplierId: row.supplierId, productId: row.productId };
+    const mail = {
+      kind: "sample" as const,
+      productName: row.productName,
+      quantity: row.quantity,
+      unit: row.unit,
+      buyerName: row.buyerName,
+      buyerEmail: row.buyerEmail,
+      buyerPhone: row.shipPhone,
+      message: row.note,
+      shipTo: `${row.shipName}, ${row.shipPhone}, ${row.shipAddress}, ${row.shipCity}, ${row.shipState} ${row.shipPincode}, ${row.shipCountry}`,
+      referenceId: `SAMPLE-${row.id}`,
+    };
     const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
-    await notifyIfMaharaniRiceOrder(
-      { supplierId: row.supplierId, productId: row.productId },
-      {
-        kind: "sample",
-        productName: row.productName,
-        quantity: row.quantity,
-        unit: row.unit,
-        buyerName: row.buyerName,
-        buyerEmail: row.buyerEmail,
-        buyerPhone: row.shipPhone,
-        message: row.note,
-        shipTo: `${row.shipName}, ${row.shipPhone}, ${row.shipAddress}, ${row.shipCity}, ${row.shipState} ${row.shipPincode}, ${row.shipCountry}`,
-        referenceId: `SAMPLE-${row.id}`,
-      },
-    );
+    await notifyIfMaharaniRiceOrder(listing, mail);
+    const { notifyIfNmFoodsOrder } = await import("../lib/nmFoodsOrderMail");
+    await notifyIfNmFoodsOrder(listing, mail);
   } catch (err) {
-    console.warn("Failed to email Maharani Rice sample order", err);
+    console.warn("Failed to email listing sample order", err);
   }
 }
 

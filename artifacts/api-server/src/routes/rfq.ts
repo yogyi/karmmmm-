@@ -393,22 +393,23 @@ router.post("/rfq", requireClerkAuth, async (req, res): Promise<void> => {
   }
 
   try {
+    const listing = { supplierId: rfq.supplierId, productId: rfq.productId };
+    const mail = {
+      kind: "rfq" as const,
+      productName: rfq.productName,
+      quantity: rfq.quantity,
+      unit: rfq.unit,
+      buyerName: rfq.buyerName,
+      buyerEmail: rfq.buyerEmail,
+      message: rfq.description,
+      referenceId: `RFQ-${rfq.id}`,
+    };
     const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
-    await notifyIfMaharaniRiceOrder(
-      { supplierId: rfq.supplierId, productId: rfq.productId },
-      {
-        kind: "rfq",
-        productName: rfq.productName,
-        quantity: rfq.quantity,
-        unit: rfq.unit,
-        buyerName: rfq.buyerName,
-        buyerEmail: rfq.buyerEmail,
-        message: rfq.description,
-        referenceId: `RFQ-${rfq.id}`,
-      },
-    );
+    await notifyIfMaharaniRiceOrder(listing, mail);
+    const { notifyIfNmFoodsOrder } = await import("../lib/nmFoodsOrderMail");
+    await notifyIfNmFoodsOrder(listing, mail);
   } catch (err) {
-    console.warn("Failed to email Maharani Rice RFQ", err);
+    console.warn("Failed to email listing RFQ", err);
   }
 
   res.status(201).json(GetRfqResponse.parse(formatForViewer(rfq, dbUser)));
