@@ -53,8 +53,11 @@ export function verifyPaymentSignature(input: {
   return crypto.timingSafeEqual(a, b);
 }
 
-/** True when Razorpay reports the order as paid for our ₹1 access fee. */
-export async function confirmAccessOrderPaid(orderId: string): Promise<{
+/** True when Razorpay reports the order as paid for the expected INR amount. */
+export async function confirmRazorpayOrderPaid(
+  orderId: string,
+  expectedPaise: number,
+): Promise<{
   ok: boolean;
   paymentId?: string;
   error?: string;
@@ -65,7 +68,7 @@ export async function confirmAccessOrderPaid(orderId: string): Promise<{
   const razorpay = getRazorpayClient();
   const order = await razorpay.orders.fetch(id);
   const amount = Number(order.amount);
-  if (amount !== ACCESS_FEE_PAISE || order.currency !== "INR") {
+  if (amount !== expectedPaise || order.currency !== "INR") {
     return { ok: false, error: "Unexpected payment amount" };
   }
 
@@ -90,6 +93,15 @@ export async function confirmAccessOrderPaid(orderId: string): Promise<{
   }
 
   return { ok: false, error: "Payment not completed yet" };
+}
+
+/** True when Razorpay reports the order as paid for our ₹1 access fee. */
+export async function confirmAccessOrderPaid(orderId: string): Promise<{
+  ok: boolean;
+  paymentId?: string;
+  error?: string;
+}> {
+  return confirmRazorpayOrderPaid(orderId, ACCESS_FEE_PAISE);
 }
 
 export function issueAccessToken(paymentId: string, orderId: string): string {

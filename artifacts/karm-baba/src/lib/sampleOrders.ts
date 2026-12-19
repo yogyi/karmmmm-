@@ -16,14 +16,33 @@ export type SampleOrder = {
   shipCity: string;
   shipState: string;
   shipPincode: string;
+  shipCountry: string;
   status: string;
   sellerMessage: string | null;
   courierName: string | null;
   trackingNumber: string | null;
+  freightZone: string | null;
+  freightPaise: number | null;
+  freightLabel: string | null;
+  paymentStatus: string;
+  razorpayOrderId: string | null;
+  razorpayPaymentId: string | null;
+  paidAt: string | null;
+  deliveryPartner: string;
+  deliveryPromise: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type SampleFreightQuote = {
+  zone: "domestic" | "international";
+  zoneLabel: string;
+  amountPaise: number;
+  amountLabel: string;
+  basis: "location" | "average";
+  country: string;
 };
 
 export type CreateSampleOrderInput = {
@@ -37,6 +56,7 @@ export type CreateSampleOrderInput = {
   shipCity: string;
   shipState: string;
   shipPincode: string;
+  shipCountry: string;
 };
 
 async function sampleFetch<T>(
@@ -79,6 +99,16 @@ export function listSampleOrders(token: string, status?: string) {
 
 export function getSampleOrder(token: string, id: number) {
   return sampleFetch<SampleOrder>(`/api/sample-orders/${id}`, token);
+}
+
+export function quoteSampleFreight(
+  token: string,
+  data: { country: string; state: string; pincode: string; quantity: number },
+) {
+  return sampleFetch<SampleFreightQuote>(`/api/sample-orders/freight-quote`, token, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 }
 
 export function createSampleOrder(token: string, data: CreateSampleOrderInput) {
@@ -132,6 +162,10 @@ export const SAMPLE_STATUS_LABEL: Record<
   string,
   { label: string; className: string }
 > = {
+  awaiting_payment: {
+    label: "Pay freight",
+    className: "bg-orange-100 text-orange-800 border-orange-200",
+  },
   pending: {
     label: "Pending",
     className: "bg-yellow-100 text-yellow-800 border-yellow-200",
@@ -157,3 +191,32 @@ export const SAMPLE_STATUS_LABEL: Record<
     className: "bg-slate-100 text-slate-600 border-slate-200",
   },
 };
+
+export const SAMPLE_COUNTRIES = [
+  "India",
+  "United Arab Emirates",
+  "Saudi Arabia",
+  "Qatar",
+  "Oman",
+  "Kuwait",
+  "Bahrain",
+  "Bangladesh",
+  "Nepal",
+  "Sri Lanka",
+  "Singapore",
+  "Malaysia",
+  "Thailand",
+  "Indonesia",
+  "China",
+  "Japan",
+  "United Kingdom",
+  "Germany",
+  "France",
+  "United States",
+  "Canada",
+  "Australia",
+  "South Africa",
+  "Nigeria",
+  "Kenya",
+  "Other",
+];

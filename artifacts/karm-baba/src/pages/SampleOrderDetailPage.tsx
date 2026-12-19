@@ -13,6 +13,7 @@ import {
   shipSampleOrder,
   type SampleOrder,
 } from "@/lib/sampleOrders";
+import { paySampleFreight } from "@/lib/sampleFreightPayment";
 
 export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
   const id = Number(params.id);
@@ -132,6 +133,7 @@ export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
               {row.shipAddress}
               <br />
               {row.shipCity}, {row.shipState} {row.shipPincode}
+              {row.shipCountry ? `, ${row.shipCountry}` : ""}
             </p>
           </div>
           <div className="rounded-xl bg-muted/40 p-3">
@@ -145,18 +147,60 @@ export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {(row.courierName || row.trackingNumber) && (
-          <div className="flex items-center gap-2 text-sm rounded-xl border border-border p-3">
-            <Truck size={16} className="text-primary" />
-            <span>
-              {row.courierName} · Tracking <strong>{row.trackingNumber}</strong>
-            </span>
+        {row.freightLabel && (
+          <div className="rounded-xl bg-muted/40 p-3 text-sm">
+            <p className="text-xs font-semibold text-muted-foreground mb-1">Freight</p>
+            <p className="font-medium">
+              {row.freightLabel}
+              {row.freightZone ? ` · ${row.freightZone}` : ""}
+              {" · "}
+              {row.paymentStatus === "paid" ? "Paid" : "Unpaid"}
+            </p>
           </div>
+        )}
+
+        {(row.courierName || row.trackingNumber) && (
+          <div className="flex items-start gap-2 text-sm rounded-xl border border-border p-3">
+            <Truck size={16} className="text-primary mt-0.5" />
+            <div>
+              <p>
+                {row.courierName || row.deliveryPartner} · Tracking <strong>{row.trackingNumber}</strong>
+              </p>
+              {row.deliveryPromise && (
+                <p className="text-primary font-medium mt-1">{row.deliveryPromise}</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {isBuyerOwner && row.paymentStatus !== "paid" && row.status !== "cancelled" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void runAction(async () => {
+                const token = await getToken();
+                if (!token) throw new Error("Please sign in");
+                const paid = await paySampleFreight({
+                  token,
+                  sampleId: row.id,
+                  name: row.shipName,
+                  email: row.buyerEmail,
+                  phone: row.shipPhone,
+                });
+                if (!paid) throw new Error("Freight payment was not completed");
+                return paid;
+              })
+            }
+            className="w-full bg-primary text-white rounded-xl py-3 text-sm font-semibold disabled:opacity-60"
+          >
+            Pay freight {row.freightLabel ?? ""}
+          </button>
         )}
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 
-        {isBuyerOwner && row.status === "pending" && (
+        {isBuyerOwner && (row.status === "pending" || row.status === "awaiting_payment") && (
           <button
             type="button"
             disabled={busy}
@@ -173,7 +217,7 @@ export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
           </button>
         )}
 
-        {isSupplierOwner && row.status === "pending" && (
+        {isSupplierOwner && row.status === "pending" && row.paymentStatus === "paid" && (
           <div className="space-y-3">
             <textarea
               value={message}

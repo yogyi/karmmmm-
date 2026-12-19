@@ -80,7 +80,7 @@ export function SampleOrdersListPage() {
         description={
           isSeller
             ? "Accept, ship, and deliver sample requests for your eligible products."
-            : "Track sample requests you have sent to suppliers."
+            : "Pay freight, then track samples delivered by Karm Baba Ventures Pvt Ltd."
         }
       />
 
@@ -145,10 +145,18 @@ export function SampleOrdersListPage() {
                         {" · "}
                         {row.quantity} {row.unit}
                       </p>
+                      {row.freightLabel && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Freight {row.freightLabel} · {row.paymentStatus === "paid" ? "Paid" : "Pay freight"}
+                        </p>
+                      )}
                       {row.trackingNumber && (
                         <p className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1">
                           <Truck size={12} /> {row.courierName}: {row.trackingNumber}
                         </p>
+                      )}
+                      {row.deliveryPromise && (
+                        <p className="text-xs text-primary mt-1">{row.deliveryPromise}</p>
                       )}
                     </div>
                     <span

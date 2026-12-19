@@ -185,11 +185,21 @@ model SampleOrder {
   shipCity        String    @map("ship_city")
   shipState       String    @map("ship_state")
   shipPincode     String    @map("ship_pincode")
-  /// pending | accepted | shipped | delivered | rejected | cancelled
+  shipCountry     String    @default("India") @map("ship_country")
+  /// awaiting_payment | pending | accepted | shipped | delivered | rejected | cancelled
   status          String    @default("pending")
   sellerMessage   String?   @map("seller_message")
   courierName     String?   @map("courier_name")
   trackingNumber  String?   @map("tracking_number")
+  /// domestic | international
+  freightZone     String?   @map("freight_zone")
+  freightPaise    Int?      @map("freight_paise")
+  freightLabel    String?   @map("freight_label")
+  /// unpaid | paid
+  paymentStatus   String    @default("paid") @map("payment_status")
+  razorpayOrderId String?   @map("razorpay_order_id")
+  razorpayPaymentId String? @map("razorpay_payment_id")
+  paidAt          DateTime? @map("paid_at")
   shippedAt       DateTime? @map("shipped_at")
   deliveredAt     DateTime? @map("delivered_at")
   createdAt       DateTime  @default(now()) @map("created_at")

@@ -13,7 +13,14 @@ import { ProductImage, resolveProductImageUrl } from "@/components/ProductImage"
 import { invalidateRfqQueries } from "@/lib/rfqQueries";
 import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
 import { formatPriceRange } from "@/lib/utils";
-import { createSampleOrder } from "@/lib/sampleOrders";
+import {
+  createSampleOrder,
+  quoteSampleFreight,
+  SAMPLE_COUNTRIES,
+  type SampleFreightQuote,
+  type SampleOrder,
+} from "@/lib/sampleOrders";
+import { paySampleFreight } from "@/lib/sampleFreightPayment";
 
 function hasProductReviews(product: { rating?: number | null; reviewCount?: number | null }) {
   return product.reviewCount != null && product.reviewCount > 0 && product.rating != null;
@@ -56,6 +63,8 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   const [sampleSuccess, setSampleSuccess] = useState(false);
   const [sampleError, setSampleError] = useState("");
   const [samplePending, setSamplePending] = useState(false);
+  const [sampleQuote, setSampleQuote] = useState<SampleFreightQuote | null>(null);
+  const [samplePaid, setSamplePaid] = useState<SampleOrder | null>(null);
   const [sampleForm, setSampleForm] = useState({
     quantity: "1",
     note: "",
@@ -65,6 +74,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
     shipCity: "",
     shipState: "",
     shipPincode: "",
+    shipCountry: "India",
   });
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: "" });
   const [reviewMsg, setReviewMsg] = useState("");
@@ -160,6 +170,37 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
     }
   }
 
+  useEffect(() => {
+    if (!sampleOpen) return;
+    let cancelled = false;
+    const qty = Math.max(1, Math.min(5, Number(sampleForm.quantity) || 1));
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        const quote = await quoteSampleFreight(token, {
+          country: sampleForm.shipCountry,
+          state: sampleForm.shipState,
+          pincode: sampleForm.shipPincode,
+          quantity: qty,
+        });
+        if (!cancelled) setSampleQuote(quote);
+      } catch {
+        if (!cancelled) setSampleQuote(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    sampleOpen,
+    sampleForm.quantity,
+    sampleForm.shipCountry,
+    sampleForm.shipState,
+    sampleForm.shipPincode,
+    getToken,
+  ]);
+
   async function handleSampleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSampleError("");
@@ -177,8 +218,9 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       shipCity,
       shipState,
       shipPincode,
+      shipCountry,
     } = sampleForm;
-    if (!shipName || !shipPhone || !shipAddress || !shipCity || !shipState || !shipPincode) {
+    if (!shipName || !shipPhone || !shipAddress || !shipCity || !shipState || !shipPincode || !shipCountry) {
       setSampleError("Please fill all ship-to fields.");
       return;
     }
@@ -186,7 +228,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
     try {
       const token = await getToken();
       if (!token) throw new Error("Please sign in to request a sample.");
-      await createSampleOrder(token, {
+      const created = await createSampleOrder(token, {
         productId: product.id,
         quantity: Math.max(1, Math.min(5, Number(quantity) || 1)),
         note: note || undefined,
@@ -197,7 +239,21 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
         shipCity,
         shipState,
         shipPincode,
+        shipCountry,
       });
+      const paid = await paySampleFreight({
+        token,
+        sampleId: created.id,
+        name: shipName,
+        email: user.email,
+        phone: shipPhone,
+      });
+      if (!paid) {
+        setSampleError("Freight payment is required to place this sample order.");
+        navigate(`/sample-orders/${created.id}`);
+        return;
+      }
+      setSamplePaid(paid);
       setSampleSuccess(true);
     } catch (err) {
       setSampleError(err instanceof Error ? err.message : "Failed to request sample.");
@@ -532,6 +588,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                     }
                     setSampleOpen(true);
                     setSampleSuccess(false);
+                    setSamplePaid(null);
                     setSampleError("");
                   }}
                   className="w-full border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-colors"
@@ -823,8 +880,16 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                 <h3 id="sample-dialog-title" className="font-heading text-xl font-bold mb-2">
                   Sample requested
                 </h3>
-                <p className="text-muted-foreground text-sm mb-6 max-w-xs mx-auto">
-                  The supplier can accept and ship your sample. Track it under My sample orders.
+                <p className="text-muted-foreground text-sm mb-3 max-w-xs mx-auto">
+                  Freight paid{samplePaid?.freightLabel ? ` · ${samplePaid.freightLabel}` : ""}.
+                </p>
+                {samplePaid?.trackingNumber && (
+                  <p className="text-sm font-semibold mb-2">
+                    Tracking no. {samplePaid.trackingNumber}
+                  </p>
+                )}
+                <p className="text-sm text-primary font-medium mb-6 max-w-xs mx-auto">
+                  Karm Baba Ventures Pvt Ltd will deliver ASAP
                 </p>
                 <div className="flex gap-3">
                   <button
@@ -854,7 +919,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                       Request sample
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Small quantity only (1–5 {product.unit})
+                      Small quantity only (1–5 {product.unit}). Freight is charged by delivery location.
                     </p>
                   </div>
                   <button
@@ -958,7 +1023,26 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                      Pincode *
+                      Country *
+                    </label>
+                    <select
+                      value={sampleForm.shipCountry}
+                      onChange={(e) =>
+                        setSampleForm((f) => ({ ...f, shipCountry: e.target.value }))
+                      }
+                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary bg-white"
+                      required
+                    >
+                      {SAMPLE_COUNTRIES.map((country) => (
+                        <option key={country} value={country}>
+                          {country}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                      {sampleForm.shipCountry === "India" ? "Pincode *" : "Postal code *"}
                     </label>
                     <input
                       value={sampleForm.shipPincode}
@@ -968,6 +1052,19 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                       className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
                       required
                     />
+                  </div>
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+                    <p className="font-semibold text-secondary">
+                      Freight {sampleQuote ? sampleQuote.amountLabel : "—"}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {sampleQuote
+                        ? `${sampleQuote.zone === "domestic" ? "Domestic" : "International"} · ${sampleQuote.zoneLabel}${sampleQuote.basis === "average" ? " (average rate)" : ""}`
+                        : "Enter country and pincode to see delivery charges."}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Pay freight with Razorpay. After payment, tracking is issued and Karm Baba Ventures Pvt Ltd will deliver ASAP.
+                    </p>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
@@ -1001,7 +1098,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                       disabled={samplePending}
                       className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-1.5"
                     >
-                      {samplePending ? "Sending..." : <><Package size={14} /> Request sample</>}
+                      {samplePending ? "Processing..." : <><Package size={14} /> Pay freight & request</>}
                     </button>
                   </div>
                 </form>

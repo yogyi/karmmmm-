@@ -12,12 +12,26 @@ import {
   SAMPLE_QTY_MAX,
   SAMPLE_QTY_MIN,
 } from "../lib/sampleEligibility";
+import {
+  KBV_DELIVERY_NAME,
+  KBV_DELIVERY_PROMISE,
+  makeSampleTrackingNumber,
+  quoteSampleFreight,
+} from "../lib/sampleFreight";
+import {
+  confirmRazorpayOrderPaid,
+  getRazorpayClient,
+  getRazorpayKeyId,
+  razorpayConfigured,
+  verifyPaymentSignature,
+} from "../lib/razorpayAccess";
 
 const router: IRouter = Router();
 
 type SampleRow = Prisma.SampleOrderGetPayload<object>;
 
 function formatSample(row: SampleRow) {
+  const paid = row.paymentStatus === "paid";
   return {
     id: row.id,
     productId: row.productId,
@@ -36,10 +50,20 @@ function formatSample(row: SampleRow) {
     shipCity: row.shipCity,
     shipState: row.shipState,
     shipPincode: row.shipPincode,
+    shipCountry: row.shipCountry,
     status: row.status,
     sellerMessage: row.sellerMessage,
     courierName: row.courierName,
     trackingNumber: row.trackingNumber,
+    freightZone: row.freightZone,
+    freightPaise: row.freightPaise,
+    freightLabel: row.freightLabel,
+    paymentStatus: row.paymentStatus,
+    razorpayOrderId: row.razorpayOrderId,
+    razorpayPaymentId: row.razorpayPaymentId,
+    paidAt: row.paidAt?.toISOString() ?? null,
+    deliveryPartner: KBV_DELIVERY_NAME,
+    deliveryPromise: paid ? KBV_DELIVERY_PROMISE : null,
     shippedAt: row.shippedAt?.toISOString() ?? null,
     deliveredAt: row.deliveredAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -76,6 +100,70 @@ function canViewSample(
   return canAccessSupplier(dbUser, row.supplierId);
 }
 
+function parseSampleId(raw: string | string[] | undefined): number {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return parseInt(String(value ?? ""), 10);
+}
+
+async function markSampleFreightPaid(
+  row: SampleRow,
+  paymentId: string,
+): Promise<{ row: SampleRow; newlyPaid: boolean }> {
+  if (row.paymentStatus === "paid" && row.trackingNumber) {
+    return { row, newlyPaid: false };
+  }
+  const updated = await prisma.sampleOrder.update({
+    where: { id: row.id },
+    data: {
+      paymentStatus: "paid",
+      razorpayPaymentId: paymentId,
+      paidAt: row.paidAt ?? new Date(),
+      status: row.status === "awaiting_payment" ? "pending" : row.status,
+      courierName: row.courierName || KBV_DELIVERY_NAME,
+      trackingNumber: row.trackingNumber || makeSampleTrackingNumber(row.id),
+    },
+  });
+  return { row: updated, newlyPaid: row.paymentStatus !== "paid" };
+}
+
+async function notifyPaidSample(row: SampleRow): Promise<void> {
+  try {
+    const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
+    await notifyIfMaharaniRiceOrder(
+      { supplierId: row.supplierId, productId: row.productId },
+      {
+        kind: "sample",
+        productName: row.productName,
+        quantity: row.quantity,
+        unit: row.unit,
+        buyerName: row.buyerName,
+        buyerEmail: row.buyerEmail,
+        buyerPhone: row.shipPhone,
+        message: row.note,
+        shipTo: `${row.shipName}, ${row.shipPhone}, ${row.shipAddress}, ${row.shipCity}, ${row.shipState} ${row.shipPincode}, ${row.shipCountry}`,
+        referenceId: `SAMPLE-${row.id}`,
+      },
+    );
+  } catch (err) {
+    console.warn("Failed to email Maharani Rice sample order", err);
+  }
+}
+
+router.post("/sample-orders/freight-quote", requireClerkAuth, async (req, res): Promise<void> => {
+  const dbUser = await getAuthenticatedDbUser(req);
+  if (!dbUser) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  const quote = quoteSampleFreight({
+    country: typeof req.body?.country === "string" ? req.body.country : "India",
+    state: typeof req.body?.state === "string" ? req.body.state : "",
+    pincode: typeof req.body?.pincode === "string" ? req.body.pincode : "",
+    quantity: typeof req.body?.quantity === "number" ? req.body.quantity : Number(req.body?.quantity ?? 1),
+  });
+  res.json(quote);
+});
+
 router.get("/sample-orders", requireClerkAuth, async (req, res): Promise<void> => {
   const dbUser = await getAuthenticatedDbUser(req);
   if (!dbUser) {
@@ -98,6 +186,7 @@ router.get("/sample-orders", requireClerkAuth, async (req, res): Promise<void> =
       return;
     }
     where.supplierId = supplierId;
+    where.paymentStatus = "paid";
   } else if (dbUser.role !== "admin") {
     where.buyerId = dbUser.id;
   }
@@ -115,8 +204,7 @@ router.get("/sample-orders", requireClerkAuth, async (req, res): Promise<void> =
 });
 
 router.get("/sample-orders/:id", requireClerkAuth, async (req, res): Promise<void> => {
-  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(rawId, 10);
+  const id = parseSampleId(req.params.id);
   if (!Number.isFinite(id)) {
     res.status(400).json({ error: "Invalid sample order id" });
     return;
@@ -184,6 +272,7 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
   const shipCity = String(body.shipCity ?? "").trim();
   const shipState = String(body.shipState ?? "").trim();
   const shipPincode = String(body.shipPincode ?? "").trim();
+  const shipCountry = String(body.shipCountry ?? "India").trim() || "India";
   if (!shipName || !shipPhone || !shipAddress || !shipCity || !shipState || !shipPincode) {
     res.status(400).json({
       error: "Ship-to name, phone, address, city, state and pincode are required",
@@ -221,6 +310,13 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
     return;
   }
 
+  const quote = quoteSampleFreight({
+    country: shipCountry,
+    state: shipState,
+    pincode: shipPincode,
+    quantity,
+  });
+
   const row = await prisma.sampleOrder.create({
     data: {
       productId: product.id,
@@ -239,37 +335,193 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
       shipCity,
       shipState,
       shipPincode,
-      status: "pending",
+      shipCountry: quote.country,
+      freightZone: quote.zone,
+      freightPaise: quote.amountPaise,
+      freightLabel: quote.amountLabel,
+      paymentStatus: "unpaid",
+      status: "awaiting_payment",
     },
   });
-
-  try {
-    const { notifyIfMaharaniRiceOrder } = await import("../lib/maharaniOrderMail");
-    await notifyIfMaharaniRiceOrder(
-      { supplierId: row.supplierId, productId: row.productId },
-      {
-        kind: "sample",
-        productName: row.productName,
-        quantity: row.quantity,
-        unit: row.unit,
-        buyerName: row.buyerName,
-        buyerEmail: row.buyerEmail,
-        buyerPhone: row.shipPhone,
-        message: row.note,
-        shipTo: `${row.shipName}, ${row.shipPhone}, ${row.shipAddress}, ${row.shipCity}, ${row.shipState} ${row.shipPincode}`,
-        referenceId: `SAMPLE-${row.id}`,
-      },
-    );
-  } catch (err) {
-    console.warn("Failed to email Maharani Rice sample order", err);
-  }
 
   res.status(201).json(formatSample(row));
 });
 
+router.post("/sample-orders/:id/pay/create-order", requireClerkAuth, async (req, res): Promise<void> => {
+  try {
+    const id = parseSampleId(req.params.id);
+    const dbUser = await getAuthenticatedDbUser(req);
+    if (!dbUser) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    if (!razorpayConfigured()) {
+      res.status(503).json({ error: "Razorpay is not configured" });
+      return;
+    }
+    const row = await prisma.sampleOrder.findUnique({ where: { id } });
+    if (!row) {
+      res.status(404).json({ error: "Sample order not found" });
+      return;
+    }
+    if (row.buyerId !== dbUser.id && dbUser.role !== "admin") {
+      res.status(403).json({ error: "Only the buyer can pay sample freight" });
+      return;
+    }
+    if (row.paymentStatus === "paid") {
+      res.json({ alreadyPaid: true, sample: formatSample(row) });
+      return;
+    }
+    if (!row.freightPaise || row.freightPaise < 100) {
+      res.status(400).json({ error: "Freight amount is missing for this sample" });
+      return;
+    }
+
+    const razorpay = getRazorpayClient();
+    const receipt = `smp_${row.id}_${Date.now()}`.slice(0, 40);
+    const order = await razorpay.orders.create({
+      amount: row.freightPaise,
+      currency: "INR",
+      receipt,
+      notes: {
+        purpose: "karmbaba_sample_freight",
+        sampleOrderId: String(row.id),
+        zone: row.freightZone || "",
+      },
+    });
+    const updated = await prisma.sampleOrder.update({
+      where: { id: row.id },
+      data: { razorpayOrderId: order.id },
+    });
+    res.json({
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: getRazorpayKeyId(),
+      amountLabel: updated.freightLabel,
+      sampleOrderId: updated.id,
+    });
+  } catch (err) {
+    req.log?.error({ err }, "Sample freight create-order failed");
+    res.status(502).json({ error: "Could not start freight payment. Please try again." });
+  }
+});
+
+router.post("/sample-orders/:id/pay/verify", requireClerkAuth, async (req, res): Promise<void> => {
+  try {
+    const id = parseSampleId(req.params.id);
+    const dbUser = await getAuthenticatedDbUser(req);
+    if (!dbUser) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    if (!razorpayConfigured()) {
+      res.status(503).json({ error: "Razorpay is not configured" });
+      return;
+    }
+    const row = await prisma.sampleOrder.findUnique({ where: { id } });
+    if (!row) {
+      res.status(404).json({ error: "Sample order not found" });
+      return;
+    }
+    if (row.buyerId !== dbUser.id && dbUser.role !== "admin") {
+      res.status(403).json({ error: "Only the buyer can pay sample freight" });
+      return;
+    }
+    if (row.paymentStatus === "paid") {
+      res.json(formatSample(row));
+      return;
+    }
+
+    const orderId = String(req.body?.razorpay_order_id || row.razorpayOrderId || "").trim();
+    const paymentId = String(req.body?.razorpay_payment_id || "").trim();
+    const signature = String(req.body?.razorpay_signature || "").trim();
+    if (!orderId) {
+      res.status(400).json({ error: "Missing payment details" });
+      return;
+    }
+    if (row.razorpayOrderId && row.razorpayOrderId !== orderId) {
+      res.status(400).json({ error: "Payment order does not match this sample" });
+      return;
+    }
+
+    let trustedPaymentId = paymentId;
+    const expected = row.freightPaise ?? 0;
+    if (paymentId && signature && verifyPaymentSignature({ orderId, paymentId, signature })) {
+      const razorpay = getRazorpayClient();
+      const order = await razorpay.orders.fetch(orderId);
+      if (Number(order.amount) !== expected || order.currency !== "INR") {
+        res.status(400).json({ error: "Unexpected payment amount" });
+        return;
+      }
+    } else {
+      const confirmed = await confirmRazorpayOrderPaid(orderId, expected);
+      if (!confirmed.ok || !confirmed.paymentId) {
+        res.status(400).json({ error: confirmed.error || "Payment verification failed" });
+        return;
+      }
+      trustedPaymentId = confirmed.paymentId;
+    }
+
+    const paid = await markSampleFreightPaid(row, trustedPaymentId || `order_${orderId}`);
+    if (paid.newlyPaid) await notifyPaidSample(paid.row);
+    res.json(formatSample(paid.row));
+  } catch (err) {
+    req.log?.error({ err }, "Sample freight verify failed");
+    res.status(502).json({ error: "Could not verify payment. Please try again." });
+  }
+});
+
+router.post("/sample-orders/:id/pay/confirm-order", requireClerkAuth, async (req, res): Promise<void> => {
+  try {
+    const id = parseSampleId(req.params.id);
+    const dbUser = await getAuthenticatedDbUser(req);
+    if (!dbUser) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    if (!razorpayConfigured()) {
+      res.status(503).json({ error: "Razorpay is not configured" });
+      return;
+    }
+    const row = await prisma.sampleOrder.findUnique({ where: { id } });
+    if (!row) {
+      res.status(404).json({ error: "Sample order not found" });
+      return;
+    }
+    if (row.buyerId !== dbUser.id && dbUser.role !== "admin") {
+      res.status(403).json({ error: "Only the buyer can pay sample freight" });
+      return;
+    }
+    if (row.paymentStatus === "paid") {
+      res.json({ ok: true, paid: true, sample: formatSample(row) });
+      return;
+    }
+    const orderId = String(req.body?.orderId || req.body?.razorpay_order_id || row.razorpayOrderId || "").trim();
+    if (!orderId) {
+      res.status(400).json({ error: "Missing order id" });
+      return;
+    }
+    const confirmed = await confirmRazorpayOrderPaid(orderId, row.freightPaise ?? 0);
+    if (!confirmed.ok || !confirmed.paymentId) {
+      res.status(402).json({
+        ok: false,
+        paid: false,
+        error: confirmed.error || "Payment not completed yet",
+      });
+      return;
+    }
+    const paid = await markSampleFreightPaid(row, confirmed.paymentId);
+    if (paid.newlyPaid) await notifyPaidSample(paid.row);
+    res.json({ ok: true, paid: true, sample: formatSample(paid.row) });
+  } catch (err) {
+    req.log?.error({ err }, "Sample freight confirm-order failed");
+    res.status(502).json({ error: "Could not confirm payment. Please try again." });
+  }
+});
+
 router.post("/sample-orders/:id/cancel", requireClerkAuth, async (req, res): Promise<void> => {
-  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(rawId, 10);
+  const id = parseSampleId(req.params.id);
   const dbUser = await getAuthenticatedDbUser(req);
   if (!dbUser) {
     res.status(401).json({ error: "Authentication required" });
@@ -284,7 +536,7 @@ router.post("/sample-orders/:id/cancel", requireClerkAuth, async (req, res): Pro
     res.status(403).json({ error: "Only the buyer can cancel a sample request" });
     return;
   }
-  if (row.status !== "pending") {
+  if (row.status !== "pending" && row.status !== "awaiting_payment") {
     res.status(400).json({ error: "Only pending sample requests can be cancelled" });
     return;
   }
@@ -296,8 +548,7 @@ router.post("/sample-orders/:id/cancel", requireClerkAuth, async (req, res): Pro
 });
 
 router.post("/sample-orders/:id/accept", requireClerkAuth, async (req, res): Promise<void> => {
-  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(rawId, 10);
+  const id = parseSampleId(req.params.id);
   const dbUser = await getAuthenticatedDbUser(req);
   if (!dbUser) {
     res.status(401).json({ error: "Authentication required" });
@@ -310,6 +561,10 @@ router.post("/sample-orders/:id/accept", requireClerkAuth, async (req, res): Pro
   }
   if (!canAccessSupplier(dbUser, row.supplierId)) {
     res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  if (row.paymentStatus !== "paid") {
+    res.status(400).json({ error: "Buyer must pay freight before this sample can be accepted" });
     return;
   }
   if (row.status !== "pending") {
@@ -329,8 +584,7 @@ router.post("/sample-orders/:id/accept", requireClerkAuth, async (req, res): Pro
 });
 
 router.post("/sample-orders/:id/reject", requireClerkAuth, async (req, res): Promise<void> => {
-  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(rawId, 10);
+  const id = parseSampleId(req.params.id);
   const dbUser = await getAuthenticatedDbUser(req);
   if (!dbUser) {
     res.status(401).json({ error: "Authentication required" });
@@ -362,8 +616,7 @@ router.post("/sample-orders/:id/reject", requireClerkAuth, async (req, res): Pro
 });
 
 router.post("/sample-orders/:id/ship", requireClerkAuth, async (req, res): Promise<void> => {
-  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(rawId, 10);
+  const id = parseSampleId(req.params.id);
   const dbUser = await getAuthenticatedDbUser(req);
   if (!dbUser) {
     res.status(401).json({ error: "Authentication required" });
@@ -378,16 +631,19 @@ router.post("/sample-orders/:id/ship", requireClerkAuth, async (req, res): Promi
     res.status(403).json({ error: "Forbidden" });
     return;
   }
+  if (row.paymentStatus !== "paid") {
+    res.status(400).json({ error: "Buyer must pay freight before shipping" });
+    return;
+  }
   if (row.status !== "accepted") {
     res.status(400).json({ error: "Accept the sample request before shipping" });
     return;
   }
-  const courierName = String(req.body?.courierName ?? "").trim();
-  const trackingNumber = String(req.body?.trackingNumber ?? "").trim();
-  if (!courierName || !trackingNumber) {
-    res.status(400).json({ error: "Courier name and tracking number are required" });
-    return;
-  }
+  const courierName = String(req.body?.courierName ?? "").trim() || row.courierName || KBV_DELIVERY_NAME;
+  const trackingNumber =
+    String(req.body?.trackingNumber ?? "").trim() ||
+    row.trackingNumber ||
+    makeSampleTrackingNumber(row.id);
   const updated = await prisma.sampleOrder.update({
     where: { id },
     data: {
@@ -401,8 +657,7 @@ router.post("/sample-orders/:id/ship", requireClerkAuth, async (req, res): Promi
 });
 
 router.post("/sample-orders/:id/deliver", requireClerkAuth, async (req, res): Promise<void> => {
-  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(rawId, 10);
+  const id = parseSampleId(req.params.id);
   const dbUser = await getAuthenticatedDbUser(req);
   if (!dbUser) {
     res.status(401).json({ error: "Authentication required" });
