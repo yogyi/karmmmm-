@@ -15,11 +15,13 @@ const root = path.resolve(__dirname, "..");
 const require = createRequire(path.join(root, "lib/db/package.json"));
 const { PrismaClient } = require("@prisma/client");
 
-const SUPPLIER_NAME = "NM Foodimpex Pvt. Ltd.";
-const SUPPLIER_SLUG = "nm-foodimpex";
+const SUPPLIER_NAME = "Chaman Lal Setia Exports Limited";
+const SUPPLIER_SLUG = "chaman-lal-setia-exports";
 const MANIFEST = "/tmp/nm-manifest.json";
 const PUBLIC_DIR = path.join(root, "artifacts/karm-baba/public/products/nm-foodimpex");
-const LOGO = "/suppliers/nm-foodimpex-logo.png";
+const LOGO = "/suppliers/chaman-lal-setia-logo.png";
+const SUPPLIER_DESCRIPTION =
+  "Chaman Lal Setia Exports Limited (CLSEL) is a basmati rice manufacturer and exporter established in 1974, with milling and private-label operations for wholesale and export buyers.";
 
 /** Indicative India wholesale / export ranges (₹ / MT) aligned to similar portal rice listings. */
 function priceFor(name) {
@@ -82,9 +84,19 @@ function priceFor(name) {
   return { min: 70000, max: 95000, unit: "MT" };
 }
 
+function cleanPublicCopy(text) {
+  return String(text || "")
+    .replace(/\s*Source:\s*(https?:\/\/)?(www\.)?nmfoodimpex\.com\.?/gi, "")
+    .replace(/\s*Wholesale\s*\/\s*export enquiry\.?/gi, "")
+    .replace(/\bNM\s*FOODIMPEX(?:\s+Pvt\.?\s*Ltd\.?)?\b/gi, "Chaman Lal Setia Exports Limited")
+    .replace(/\bNM\s*Foodimpex\b/gi, "Chaman Lal Setia Exports Limited")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function tagsFor(name) {
   const n = name.toLowerCase();
-  const tags = ["NM Foodimpex", "rice", "export"];
+  const tags = ["Chaman Lal Setia", "rice", "export"];
   if (/basmati/.test(n)) tags.push("basmati");
   if (/non.?basmati|ir-?64|pr\s*11|pr\s*26/.test(n)) tags.push("non-basmati");
   if (/sella|golden|steam|raw|creamy/.test(n)) {
@@ -114,8 +126,11 @@ async function main() {
     where: {
       OR: [
         { slug: SUPPLIER_SLUG },
+        { slug: "nm-foodimpex" },
         { companyName: { equals: SUPPLIER_NAME, mode: "insensitive" } },
+        { companyName: { contains: "NM Foodimpex", mode: "insensitive" } },
         { website: { contains: "nmfoodimpex", mode: "insensitive" } },
+        { website: { contains: "clsel.in", mode: "insensitive" } },
       ],
     },
   });
@@ -126,16 +141,15 @@ async function main() {
         companyName: SUPPLIER_NAME,
         legalName: SUPPLIER_NAME,
         slug: SUPPLIER_SLUG,
-        description:
-          "NM Foodimpex Pvt. Ltd. manufactures and exports basmati and non-basmati rice from Taraori, Karnal, Haryana. Catalog mirrored from nmfoodimpex.com for wholesale enquiry on Karm Baba Mart.",
-        location: "Taraori, Karnal, Haryana, India",
+        description: SUPPLIER_DESCRIPTION,
+        location: "Gurgaon, Haryana, India",
         country: "India",
-        city: "Taraori",
+        city: "Gurgaon",
         state: "Haryana",
-        website: "https://www.nmfoodimpex.com/",
-        contactPerson: "NM Foodimpex",
-        contactEmail: "info@nmfoodimpex.com",
-        contactPhone: "+91-9896599700",
+        website: "https://www.clsel.in/",
+        contactPerson: "CLSEL",
+        contactEmail: "maharani@setiarice.com",
+        contactPhone: "+91 99960 00027",
         logoUrl: LOGO,
         coverUrl: picked[0]?.image,
         verificationStatus: "verified",
@@ -158,11 +172,19 @@ async function main() {
       where: { id: supplier.id },
       data: {
         companyName: SUPPLIER_NAME,
+        legalName: SUPPLIER_NAME,
+        slug: SUPPLIER_SLUG,
         logoUrl: LOGO,
-        website: "https://www.nmfoodimpex.com/",
-        contactEmail: "info@nmfoodimpex.com",
-        contactPhone: "+91-9896599700",
-        location: "Taraori, Karnal, Haryana, India",
+        description: SUPPLIER_DESCRIPTION,
+        website: "https://www.clsel.in/",
+        contactPerson: "CLSEL",
+        contactEmail: "maharani@setiarice.com",
+        contactPhone: "+91 99960 00027",
+        location: "Gurgaon, Haryana, India",
+        city: "Gurgaon",
+        state: "Haryana",
+        country: "India",
+        businessAddress: "Building No. 472, Udyog Vihar Phase 3, Gurgaon, Haryana 122001",
         mainProducts: ["Basmati Rice", "Non-Basmati Rice", "Pesticide Free Rice"],
         verified: true,
         verificationStatus: "verified",
@@ -177,7 +199,8 @@ async function main() {
   let updated = 0;
   for (const [index, p] of picked.entries()) {
     const pricing = priceFor(p.name);
-    const description = `${p.description} Indicative wholesale price ₹${pricing.min.toLocaleString("en-IN")}–${pricing.max.toLocaleString("en-IN")} per ${pricing.unit}; confirm current rate on enquiry.`;
+    const body = cleanPublicCopy(p.description).replace(/([^\.\!\?])$/, "$1.");
+    const description = `${body} Indicative wholesale price ₹${pricing.min.toLocaleString("en-IN")}–${pricing.max.toLocaleString("en-IN")} per ${pricing.unit}; confirm current rate on enquiry.`;
     const existing = await prisma.product.findFirst({
       where: {
         supplierId: supplier.id,
