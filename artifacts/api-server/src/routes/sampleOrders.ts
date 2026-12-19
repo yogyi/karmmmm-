@@ -9,9 +9,12 @@ import {
 import { buyerNeedsKyc } from "../lib/buyerKyc";
 import {
   isSampleEligible,
+  isValidSampleGrams,
   SAMPLE_QTY_MAX,
   SAMPLE_QTY_MIN,
+  SAMPLE_UNIT,
 } from "../lib/sampleEligibility";
+import { buildWhatsappE164 } from "../lib/phoneDialCodes";
 import {
   KBV_DELIVERY_NAME,
   KBV_DELIVERY_PROMISE,
@@ -159,7 +162,7 @@ router.post("/sample-orders/freight-quote", requireClerkAuth, async (req, res): 
     country: typeof req.body?.country === "string" ? req.body.country : "India",
     state: typeof req.body?.state === "string" ? req.body.state : "",
     pincode: typeof req.body?.pincode === "string" ? req.body.pincode : "",
-    quantity: typeof req.body?.quantity === "number" ? req.body.quantity : Number(req.body?.quantity ?? 1),
+    quantity: typeof req.body?.quantity === "number" ? req.body.quantity : Number(req.body?.quantity ?? 250),
   });
   res.json(quote);
 });
@@ -257,25 +260,33 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
   }
 
   const quantity = Math.floor(
-    typeof body.quantity === "number" ? body.quantity : Number(body.quantity ?? 1),
+    typeof body.quantity === "number" ? body.quantity : Number(body.quantity ?? SAMPLE_QTY_MIN),
   );
-  if (!Number.isFinite(quantity) || quantity < SAMPLE_QTY_MIN || quantity > SAMPLE_QTY_MAX) {
+  if (!isValidSampleGrams(quantity)) {
     res.status(400).json({
-      error: `Sample quantity must be between ${SAMPLE_QTY_MIN} and ${SAMPLE_QTY_MAX}`,
+      error: `Sample quantity must be between ${SAMPLE_QTY_MIN} and ${SAMPLE_QTY_MAX} grams`,
     });
     return;
   }
 
   const shipName = String(body.shipName ?? "").trim();
-  const shipPhone = String(body.shipPhone ?? "").trim();
+  const shipPhoneRaw = String(body.shipPhone ?? "").trim();
+  const shipPhoneDial = String(body.shipPhoneDial ?? "").trim();
   const shipAddress = String(body.shipAddress ?? "").trim();
   const shipCity = String(body.shipCity ?? "").trim();
   const shipState = String(body.shipState ?? "").trim();
   const shipPincode = String(body.shipPincode ?? "").trim();
   const shipCountry = String(body.shipCountry ?? "India").trim() || "India";
-  if (!shipName || !shipPhone || !shipAddress || !shipCity || !shipState || !shipPincode) {
+  if (!shipName || !shipPhoneRaw || !shipAddress || !shipCity || !shipState || !shipPincode) {
     res.status(400).json({
       error: "Ship-to name, phone, address, city, state and pincode are required",
+    });
+    return;
+  }
+  const shipPhone = buildWhatsappE164(shipPhoneRaw, shipPhoneDial || shipCountry);
+  if (!shipPhone) {
+    res.status(400).json({
+      error: "Enter a valid phone number with country code",
     });
     return;
   }
@@ -327,7 +338,7 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
       buyerName: buyerDisplayName(dbUser, typeof body.buyerName === "string" ? body.buyerName : undefined),
       buyerEmail: dbUser.email,
       quantity,
-      unit: product.unit || "piece",
+      unit: SAMPLE_UNIT,
       note: typeof body.note === "string" ? body.note.trim() || null : null,
       shipName,
       shipPhone,

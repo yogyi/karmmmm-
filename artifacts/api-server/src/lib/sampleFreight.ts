@@ -177,9 +177,17 @@ function internationalCountryRate(country: string): { paise: number; label: stri
   return null;
 }
 
+function sampleGrams(quantity: number): number {
+  const qty = Math.floor(quantity);
+  // Legacy quotes sent 1–5 listing units; treat those as the 250 g sample pack.
+  if (Number.isFinite(qty) && qty >= 1 && qty <= 5) return 250;
+  if (!Number.isFinite(qty) || qty <= 0) return 250;
+  return Math.max(250, Math.min(500, qty));
+}
+
 function withQuantity(basePaise: number, quantity: number, zone: "domestic" | "international"): number {
-  const qty = Math.max(1, Math.min(5, Math.floor(quantity) || 1));
-  const extra = qty - 1;
+  const grams = sampleGrams(quantity);
+  const extra = grams > 250 ? 1 : 0;
   const step = zone === "domestic" ? 2000 : 8000;
   return basePaise + extra * step;
 }
@@ -191,7 +199,7 @@ export function quoteSampleFreight(input: {
   quantity?: number | null;
 }): SampleFreightQuote {
   const countryRaw = String(input.country || "India").trim() || "India";
-  const quantity = Number(input.quantity ?? 1);
+  const quantity = Number(input.quantity ?? 250);
   const india = isIndiaCountry(countryRaw);
 
   if (india) {

@@ -14,13 +14,21 @@ import { invalidateRfqQueries } from "@/lib/rfqQueries";
 import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
 import { formatPriceRange } from "@/lib/utils";
 import {
+  clampSampleGrams,
   createSampleOrder,
   quoteSampleFreight,
   SAMPLE_COUNTRIES,
+  SAMPLE_GRAM_MAX,
+  SAMPLE_GRAM_MIN,
   type SampleFreightQuote,
   type SampleOrder,
 } from "@/lib/sampleOrders";
 import { paySampleFreight } from "@/lib/sampleFreightPayment";
+import {
+  buildWhatsappE164,
+  dialCodeForCountry,
+  PHONE_DIAL_CODES,
+} from "@/lib/phoneDialCodes";
 
 function hasProductReviews(product: { rating?: number | null; reviewCount?: number | null }) {
   return product.reviewCount != null && product.reviewCount > 0 && product.rating != null;
@@ -66,10 +74,11 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   const [sampleQuote, setSampleQuote] = useState<SampleFreightQuote | null>(null);
   const [samplePaid, setSamplePaid] = useState<SampleOrder | null>(null);
   const [sampleForm, setSampleForm] = useState({
-    quantity: "1",
+    quantity: String(SAMPLE_GRAM_MIN),
     note: "",
     shipName: user?.name ?? "",
     shipPhone: "",
+    shipPhoneDial: "91",
     shipAddress: "",
     shipCity: "",
     shipState: "",
@@ -173,7 +182,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     if (!sampleOpen) return;
     let cancelled = false;
-    const qty = Math.max(1, Math.min(5, Number(sampleForm.quantity) || 1));
+    const qty = clampSampleGrams(Number(sampleForm.quantity));
     void (async () => {
       try {
         const token = await getToken();
@@ -214,6 +223,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       note,
       shipName,
       shipPhone,
+      shipPhoneDial,
       shipAddress,
       shipCity,
       shipState,
@@ -224,17 +234,28 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       setSampleError("Please fill all ship-to fields.");
       return;
     }
+    const grams = clampSampleGrams(Number(quantity));
+    if (Number(quantity) < SAMPLE_GRAM_MIN || Number(quantity) > SAMPLE_GRAM_MAX) {
+      setSampleError(`Sample size must be ${SAMPLE_GRAM_MIN}–${SAMPLE_GRAM_MAX} grams.`);
+      return;
+    }
+    const phoneE164 = buildWhatsappE164(shipPhone, shipPhoneDial || shipCountry);
+    if (!phoneE164) {
+      setSampleError("Enter a valid phone number with country code.");
+      return;
+    }
     setSamplePending(true);
     try {
       const token = await getToken();
       if (!token) throw new Error("Please sign in to request a sample.");
       const created = await createSampleOrder(token, {
         productId: product.id,
-        quantity: Math.max(1, Math.min(5, Number(quantity) || 1)),
+        quantity: grams,
         note: note || undefined,
         buyerName: user.name,
         shipName,
-        shipPhone,
+        shipPhone: phoneE164,
+        shipPhoneDial,
         shipAddress,
         shipCity,
         shipState,
@@ -246,7 +267,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
         sampleId: created.id,
         name: shipName,
         email: user.email,
-        phone: shipPhone,
+        phone: phoneE164,
       });
       if (!paid) {
         setSampleError("Freight payment is required to place this sample order.");
@@ -919,7 +940,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                       Request sample
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Small quantity only (1–5 {product.unit}). Freight is charged by delivery location.
+                      Minimum sample is {SAMPLE_GRAM_MIN}–{SAMPLE_GRAM_MAX} grams. Freight is charged by delivery location.
                     </p>
                   </div>
                   <button
@@ -939,19 +960,23 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                 <form onSubmit={handleSampleSubmit} className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                      Quantity (1–5)
+                      Sample size ({SAMPLE_GRAM_MIN}–{SAMPLE_GRAM_MAX} grams)
                     </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={5}
-                      value={sampleForm.quantity}
-                      onChange={(e) =>
-                        setSampleForm((f) => ({ ...f, quantity: e.target.value }))
-                      }
-                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
-                      required
-                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={SAMPLE_GRAM_MIN}
+                        max={SAMPLE_GRAM_MAX}
+                        step={1}
+                        value={sampleForm.quantity}
+                        onChange={(e) =>
+                          setSampleForm((f) => ({ ...f, quantity: e.target.value }))
+                        }
+                        className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                        required
+                      />
+                      <span className="text-sm font-semibold text-muted-foreground shrink-0">grams</span>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
@@ -970,14 +995,33 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                       Phone *
                     </label>
-                    <input
-                      value={sampleForm.shipPhone}
-                      onChange={(e) =>
-                        setSampleForm((f) => ({ ...f, shipPhone: e.target.value }))
-                      }
-                      className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
-                      required
-                    />
+                    <div className="grid grid-cols-[7.5rem_1fr] gap-2">
+                      <select
+                        value={sampleForm.shipPhoneDial}
+                        onChange={(e) =>
+                          setSampleForm((f) => ({ ...f, shipPhoneDial: e.target.value }))
+                        }
+                        className="w-full border border-border rounded-xl px-2 py-2.5 text-sm outline-none focus:border-primary bg-white"
+                        aria-label="Country code"
+                        required
+                      >
+                        {PHONE_DIAL_CODES.map((option) => (
+                          <option key={`${option.iso}-${option.dial}`} value={option.dial}>
+                            +{option.dial} {option.iso}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        value={sampleForm.shipPhone}
+                        onChange={(e) =>
+                          setSampleForm((f) => ({ ...f, shipPhone: e.target.value }))
+                        }
+                        inputMode="tel"
+                        placeholder="Mobile number"
+                        className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                        required
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
@@ -1027,9 +1071,15 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                     </label>
                     <select
                       value={sampleForm.shipCountry}
-                      onChange={(e) =>
-                        setSampleForm((f) => ({ ...f, shipCountry: e.target.value }))
-                      }
+                      onChange={(e) => {
+                        const shipCountry = e.target.value;
+                        const dial = dialCodeForCountry(shipCountry)?.dial;
+                        setSampleForm((f) => ({
+                          ...f,
+                          shipCountry,
+                          shipPhoneDial: dial || f.shipPhoneDial,
+                        }));
+                      }}
                       className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary bg-white"
                       required
                     >

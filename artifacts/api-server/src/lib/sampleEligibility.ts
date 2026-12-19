@@ -37,5 +37,11 @@ export function isSampleEligible(input: SampleEligibilityInput): boolean {
   return true;
 }
 
-export const SAMPLE_QTY_MIN = 1;
-export const SAMPLE_QTY_MAX = 5;
+/** Sample pack size in grams. Listings may sell in MT/kg; samples are always grams. */
+export const SAMPLE_QTY_MIN = 250;
+export const SAMPLE_QTY_MAX = 500;
+export const SAMPLE_UNIT = "g";
+
+export function isValidSampleGrams(quantity: number): boolean {
+  return Number.isInteger(quantity) && quantity >= SAMPLE_QTY_MIN && quantity <= SAMPLE_QTY_MAX;
+}

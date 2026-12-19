@@ -52,6 +52,7 @@ export type CreateSampleOrderInput = {
   buyerName?: string;
   shipName: string;
   shipPhone: string;
+  shipPhoneDial?: string;
   shipAddress: string;
   shipCity: string;
   shipState: string;
@@ -191,6 +192,15 @@ export const SAMPLE_STATUS_LABEL: Record<
     className: "bg-slate-100 text-slate-600 border-slate-200",
   },
 };
+
+export const SAMPLE_GRAM_MIN = 250;
+export const SAMPLE_GRAM_MAX = 500;
+export const SAMPLE_GRAM_UNIT = "g";
+
+export function clampSampleGrams(value: number): number {
+  const grams = Math.round(Number(value) || SAMPLE_GRAM_MIN);
+  return Math.max(SAMPLE_GRAM_MIN, Math.min(SAMPLE_GRAM_MAX, grams));
+}
 
 export const SAMPLE_COUNTRIES = [
   "India",
