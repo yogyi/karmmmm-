@@ -1,6 +1,6 @@
 /**
- * Import NM Foodimpex Pvt. Ltd. rice catalog from nmfoodimpex.com.
- * Images under artifacts/karm-baba/public/products/nm-foodimpex/
+ * Import Chaman Lal Setia Exports Limited rice catalog.
+ * Images under artifacts/karm-baba/public/products/chaman-lal-setia/
  * Manifest: /tmp/nm-manifest.json
  *
  *   node --env-file=.env scripts/import-nm-foodimpex-products.mjs
@@ -18,7 +18,29 @@ const { PrismaClient } = require("@prisma/client");
 const SUPPLIER_NAME = "Chaman Lal Setia Exports Limited";
 const SUPPLIER_SLUG = "chaman-lal-setia-exports";
 const MANIFEST = "/tmp/nm-manifest.json";
-const PUBLIC_DIR = path.join(root, "artifacts/karm-baba/public/products/nm-foodimpex");
+const PUBLIC_DIR = path.join(root, "artifacts/karm-baba/public/products/chaman-lal-setia");
+const IMAGE_BASE = "/products/chaman-lal-setia";
+
+/** Maharani / CLSEL packs replace former NM Foods and Awam retail bags. */
+const BRANDED_PACKS = [
+  { match: /1121 extra long grain xxxl basmati rice \(5kg/i, name: "Maharani 1121 Extra Long Grain XXXL Basmati Rice (5kg-11Lbs)", file: "maharani-1121-5kg.jpg" },
+  { match: /1121 extra long grain xxxl basmati rice$/i, name: "Maharani 1121 Extra Long Grain XXXL Basmati Rice", file: "maharani-1121-30kg.jpg" },
+  { match: /1121 golden sella xxxl basmati rice \(5kg/i, name: "Maharani 1121 Golden Sella XXXL Basmati Rice (5kg-11Lbs)", file: "maharani-golden-sella-5kg.jpg" },
+  { match: /1121 golden sella xxxl basmati rice$/i, name: "Maharani 1121 Golden Sella XXXL Basmati Rice", file: "maharani-golden-sella-30kg.jpg" },
+  { match: /biryani xxxl basmati rice \(5kg/i, name: "Maharani Biryani XXXL Basmati Rice (5kg-11Lbs)", file: "maharani-biryani-5kg.jpg" },
+  { match: /biryani xxxl basmati rice$/i, name: "Maharani Biryani XXXL Basmati Rice", file: "maharani-biryani-30kg.jpg" },
+  { match: /everyday basmati rice \(5kg/i, name: "Maharani Everyday Basmati Rice (5kg-11Lbs)", file: "maharani-everyday-5kg.jpg" },
+  { match: /everyday basmati rice$/i, name: "Maharani Everyday Basmati Rice", file: "maharani-everyday-30kg.jpg" },
+  { match: /mini mongra basmati rice \(5kg/i, name: "Maharani Mini Mongra Basmati Rice (5kg-11Lbs)", file: "maharani-mini-mongra-5kg.jpg" },
+  { match: /mini mongra basmati rice$/i, name: "Maharani Mini Mongra Basmati Rice", file: "maharani-mini-mongra-30kg.jpg" },
+  { match: /premium xxxl basmati rice/i, name: "Maharani Premium XXXL Basmati Rice", file: "maharani-premium-30kg.jpg" },
+  { match: /royal basmati rice/i, name: "Maharani Royal Basmati Rice", file: "maharani-royal-basmati-rice.jpg" },
+];
+
+function brandedPack(name) {
+  const n = String(name || "").trim();
+  return BRANDED_PACKS.find((row) => row.match.test(n)) || null;
+}
 const LOGO = "/suppliers/chaman-lal-setia-logo.png";
 const SUPPLIER_DESCRIPTION =
   "Chaman Lal Setia Exports Limited (CLSEL) is a basmati rice manufacturer and exporter established in 1974, with milling and private-label operations for wholesale and export buyers.";
@@ -90,6 +112,8 @@ function cleanPublicCopy(text) {
     .replace(/\s*Wholesale\s*\/\s*export enquiry\.?/gi, "")
     .replace(/\bNM\s*FOODIMPEX(?:\s+Pvt\.?\s*Ltd\.?)?\b/gi, "Chaman Lal Setia Exports Limited")
     .replace(/\bNM\s*Foodimpex\b/gi, "Chaman Lal Setia Exports Limited")
+    .replace(/\bNM\s*Foods?\b/gi, "Chaman Lal Setia Exports Limited")
+    .replace(/[“"']?\s*Awam\s*[”"']?/gi, "Maharani")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -97,6 +121,7 @@ function cleanPublicCopy(text) {
 function tagsFor(name) {
   const n = name.toLowerCase();
   const tags = ["Chaman Lal Setia", "rice", "export"];
+  if (/maharani/.test(n)) tags.push("Maharani");
   if (/basmati/.test(n)) tags.push("basmati");
   if (/non.?basmati|ir-?64|pr\s*11|pr\s*26/.test(n)) tags.push("non-basmati");
   if (/sella|golden|steam|raw|creamy/.test(n)) {
@@ -115,8 +140,10 @@ async function main() {
   if (!fs.existsSync(MANIFEST)) throw new Error(`Missing ${MANIFEST}`);
   const picked = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
   for (const p of picked) {
-    if (!fs.existsSync(path.join(PUBLIC_DIR, p.file))) {
-      throw new Error(`Missing image ${p.file}`);
+    const pack = brandedPack(p.name);
+    const file = pack?.file || p.file;
+    if (!fs.existsSync(path.join(PUBLIC_DIR, file))) {
+      throw new Error(`Missing image ${file}`);
     }
   }
 
@@ -198,17 +225,20 @@ async function main() {
   let created = 0;
   let updated = 0;
   for (const [index, p] of picked.entries()) {
-    const pricing = priceFor(p.name);
+    const pack = brandedPack(p.name);
+    const name = pack?.name || p.name;
+    const imageUrl = pack ? `${IMAGE_BASE}/${pack.file}` : `${IMAGE_BASE}/${p.file}`;
+    const pricing = priceFor(name);
     const body = cleanPublicCopy(p.description).replace(/([^\.\!\?])$/, "$1.");
     const description = `${body} Indicative wholesale price ₹${pricing.min.toLocaleString("en-IN")}–${pricing.max.toLocaleString("en-IN")} per ${pricing.unit}; confirm current rate on enquiry.`;
     const existing = await prisma.product.findFirst({
       where: {
         supplierId: supplier.id,
-        OR: [{ name: p.name }, { imageUrl: p.image }],
+        OR: [{ name }, { name: p.name }, { imageUrl }, { imageUrl: p.image }],
       },
     });
     const data = {
-      name: p.name,
+      name,
       description,
       supplierId: supplier.id,
       categoryId: category.id,
@@ -216,11 +246,11 @@ async function main() {
       maxPrice: pricing.max,
       unit: pricing.unit,
       minOrder: 1,
-      imageUrl: p.image,
-      images: [p.image],
+      imageUrl,
+      images: [imageUrl],
       inStock: true,
       featured: index < 8,
-      tags: tagsFor(p.name),
+      tags: tagsFor(name),
     };
     if (existing) {
       await prisma.product.update({ where: { id: existing.id }, data });
