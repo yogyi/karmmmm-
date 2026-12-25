@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth as useClerkAuth } from "@clerk/react";
-import { CheckCircle, ChevronLeft, Package, Pencil, Send, Star, AlertCircle, Shield, Truck, Clock, Tag, Heart } from "lucide-react";
+import { CheckCircle, ChevronLeft, Package, Pencil, Send, Star, AlertCircle, Shield, Truck, Clock, Tag, Heart, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
-import { useGetProduct, useListReviews, useCreateRfq, useCreateReview, useListProducts, getGetRfqQueryKey, getGetProductQueryKey, getListProductsQueryKey } from "@workspace/api-client-react";
+import { useGetProduct, useGetSupplier, useListReviews, useCreateRfq, useCreateReview, useListProducts, getGetRfqQueryKey, getGetProductQueryKey, getListProductsQueryKey } from "@workspace/api-client-react";
 import { StarRating } from "@/components/StarRating";
 import { useAuth } from "@/context/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListReviewsQueryKey } from "@workspace/api-client-react";
 import { useShortlist } from "@/hooks/useShortlist";
 import { ProductImage, resolveProductImageUrl } from "@/components/ProductImage";
+import { CarListingPrice, CarOnRoadPriceCard } from "@/components/CarOnRoadPrice";
+import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
 import { invalidateRfqQueries } from "@/lib/rfqQueries";
 import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
 import { formatPriceRange } from "@/lib/utils";
@@ -34,6 +36,79 @@ function hasProductReviews(product: { rating?: number | null; reviewCount?: numb
   return product.reviewCount != null && product.reviewCount > 0 && product.rating != null;
 }
 
+function cleanProductCopy(text: string) {
+  return text
+    .replace(/\s*(?:Site link|Source):\s*https?:\/\/\S+/gi, "")
+    .replace(/\s*https?:\/\/\S+/gi, "")
+    .trim();
+}
+
+function SupplierListingDetails({
+  supplier,
+  fallbackLocation,
+}: {
+  supplier?: {
+    gstin?: string | null;
+    location?: string | null;
+    country?: string | null;
+    mainProducts?: string[] | null;
+    responseRate?: number | null;
+    responseTime?: string | null;
+    productCount?: number | null;
+    certifications?: string[] | null;
+    yearsInBusiness?: number | null;
+  } | null;
+  fallbackLocation?: string | null;
+}) {
+  const location = [supplier?.location || fallbackLocation, supplier?.country]
+    .filter((value): value is string => Boolean(value && value.trim()))
+    .filter((value, index, all) => index === 0 || !all[0].toLowerCase().includes(value.toLowerCase()))
+    .join(", ");
+  const gstin = supplier?.gstin?.trim();
+  const mainProducts = supplier?.mainProducts?.filter(Boolean) ?? [];
+  const certifications = supplier?.certifications?.filter(Boolean) ?? [];
+
+  return (
+    <div className="mt-3 pt-3 border-t border-border space-y-2 text-xs text-muted-foreground">
+      {gstin ? (
+        <div className="text-foreground">
+          GSTIN: <span className="font-semibold tracking-wide">{gstin}</span>
+        </div>
+      ) : null}
+      {location ? (
+        <div className="flex items-center gap-1.5">
+          <MapPin size={12} className="text-primary shrink-0" />
+          <span>{location}</span>
+        </div>
+      ) : null}
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+        {supplier?.productCount != null ? (
+          <div>Products listed: <span className="font-semibold text-foreground">{supplier.productCount}</span></div>
+        ) : null}
+        {supplier?.responseRate != null ? (
+          <div>Response rate: <span className="font-semibold text-foreground">{supplier.responseRate}%</span></div>
+        ) : null}
+        {supplier?.responseTime ? (
+          <div>Response time: <span className="font-semibold text-foreground">{supplier.responseTime}</span></div>
+        ) : null}
+        {supplier?.yearsInBusiness ? (
+          <div>Years in business: <span className="font-semibold text-foreground">{supplier.yearsInBusiness}</span></div>
+        ) : null}
+      </div>
+      {mainProducts.length > 0 ? (
+        <div>
+          Main products: <span className="font-semibold text-foreground">{mainProducts.join(", ")}</span>
+        </div>
+      ) : null}
+      {certifications.length > 0 ? (
+        <div>
+          Certifications: <span className="font-semibold text-foreground">{certifications.join(", ")}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ProductDetailPage({ params }: { params: { id: string } }) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
@@ -47,6 +122,9 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
 
   const productId = Number(params.id);
   const { data: product, isLoading, isError, isFetched, refetch } = useGetProduct(productId, { query: { enabled: !!productId } as any });
+  const { data: listingSupplier } = useGetSupplier(product?.supplierId ?? 0, {
+    query: { enabled: !!product?.supplierId } as any,
+  });
   const { data: reviews } = useListReviews({ productId }, { query: { enabled: !!productId } as any });
   const { data: related } = useListProducts(
     { categoryId: product?.categoryId, limit: 4, page: 1 },
@@ -427,7 +505,17 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
             </div>
           )}
 
-          {/* Price card */}
+          {isAutomotiveProduct(product) ? (
+            <CarOnRoadPriceCard
+              productName={product.name}
+              fallback={
+                <div className="bg-gradient-to-br from-accent to-orange-50 rounded-2xl p-4 sm:p-5 mb-5 border border-orange-100">
+                  <div className="font-heading text-3xl sm:text-4xl font-black text-primary">{formatPriceRange(product.minPrice, product.maxPrice)}</div>
+                  <div className="text-sm text-muted-foreground">Ex-showroom price</div>
+                </div>
+              }
+            />
+          ) : (
           <div className="bg-gradient-to-br from-accent to-orange-50 rounded-2xl p-4 sm:p-5 mb-5 border border-orange-100">
             {selectedMarket ? (
               <>
@@ -480,9 +568,12 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
               </div>
             </div>
           </div>
+          )}
 
-          {productCopy && (
-            <p className="text-muted-foreground text-sm leading-relaxed mb-4 whitespace-pre-line">{productCopy}</p>
+          {productCopy && cleanProductCopy(productCopy) && (
+            <p className="text-muted-foreground text-sm leading-relaxed mb-4 whitespace-pre-line">
+              {cleanProductCopy(productCopy)}
+            </p>
           )}
 
           {product.tags && product.tags.length > 0 && (
@@ -514,6 +605,10 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   </div>
                 </div>
               </div>
+              <SupplierListingDetails
+                supplier={listingSupplier as any}
+                fallbackLocation={(product as { supplierLocation?: string | null }).supplierLocation}
+              />
             </div>
           ) : (
             <div
@@ -536,6 +631,10 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   <div className="text-xs text-primary font-medium mt-0.5 group-hover:underline">View Supplier Profile →</div>
                 </div>
               </div>
+              <SupplierListingDetails
+                supplier={listingSupplier as any}
+                fallbackLocation={(product as { supplierLocation?: string | null }).supplierLocation}
+              />
             </div>
           )}
 
@@ -767,7 +866,13 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   </div>
                   <div className="p-3">
                     <div className="text-xs font-semibold line-clamp-2 mb-1">{p.name}</div>
-                    <div className="text-primary text-sm font-bold">{formatPriceRange(p.minPrice, p.maxPrice)} <span className="font-medium text-muted-foreground">per {p.unit}</span></div>
+                    <div className="text-primary text-sm font-bold">
+                      {isAutomotiveProduct(p) ? (
+                        <CarListingPrice productName={p.name} fallback={formatPriceRange(p.minPrice, p.maxPrice)} />
+                      ) : (
+                        <>{formatPriceRange(p.minPrice, p.maxPrice)} <span className="font-medium text-muted-foreground">per {p.unit}</span></>
+                      )}
+                    </div>
                   </div>
                 </button>
               ))}
