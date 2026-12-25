@@ -220,9 +220,11 @@ export function CarListingPrice({
   fallback: string;
 }) {
   const [label, setLabel] = useState(fallback);
+  const [emi, setEmi] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setEmi(0);
     getCarOnRoadPrice(productName)
       .then((record) => {
         if (!active || !record) return;
@@ -231,6 +233,7 @@ export function CarListingPrice({
             ? formatInrAmount(record.minOnRoad)
             : `${formatInrAmount(record.minOnRoad)}–${formatInrAmount(record.maxOnRoad)}`;
         setLabel(price);
+        setEmi(record.minEmi);
       })
       .catch(() => undefined);
     return () => {
@@ -242,6 +245,9 @@ export function CarListingPrice({
     <span>
       {label}
       <span className="block text-[11px] font-medium text-muted-foreground">On-road price, New Delhi</span>
+      {emi > 0 ? (
+        <span className="block text-[11px] font-medium text-muted-foreground">EMI from {formatInrAmount(emi)}/month</span>
+      ) : null}
     </span>
   );
 }

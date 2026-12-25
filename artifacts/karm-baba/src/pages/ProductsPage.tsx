@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import { useLocation, useSearch } from "wouter";
 import { SlidersHorizontal, Search, ChevronLeft, ChevronRight, CheckCircle, Star, X, Package, Leaf } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useListProducts, useListCategories } from "@workspace/api-client-react";
+import { listProducts, useListProducts, useListCategories, type Product } from "@workspace/api-client-react";
 import { StarRating } from "@/components/StarRating";
 import { ProductImage } from "@/components/ProductImage";
 import { PageHero } from "@/components/PageHero";
 import { formatPriceRange } from "@/lib/utils";
 import { CarListingPrice } from "@/components/CarOnRoadPrice";
-import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
+import { CarEmiCalculator } from "@/components/CarEmiCalculator";
+import { carFitsEmiBudget, getCarOnRoadPrice, isAutomotiveProduct } from "@/lib/carOnRoadPrices";
 
 function SkeletonCard() {
   return (
@@ -268,6 +269,12 @@ export function ProductsPage() {
   const [supplierId, setSupplierId] = useState<number | null>(
     searchParams.get("supplierId") ? Number(searchParams.get("supplierId")) : null,
   );
+  const [maxEmi, setMaxEmi] = useState<number | null>(
+    searchParams.get("maxEmi") ? Number(searchParams.get("maxEmi")) : null,
+  );
+  const [emiItems, setEmiItems] = useState<Product[] | null>(null);
+  const [emiLoading, setEmiLoading] = useState(false);
+  const [emiError, setEmiError] = useState(false);
 
   const writeQuery = useCallback(
     (patch: {
@@ -280,6 +287,7 @@ export function ProductsPage() {
       verifiedOnly?: boolean;
       inStockOnly?: boolean;
       supplierId?: number | null;
+      maxEmi?: number | null;
     }) => {
       const next = {
         search: patch.search !== undefined ? patch.search : search,
@@ -292,6 +300,7 @@ export function ProductsPage() {
           patch.verifiedOnly !== undefined ? patch.verifiedOnly : verifiedOnly,
         inStockOnly: patch.inStockOnly !== undefined ? patch.inStockOnly : inStockOnly,
         supplierId: patch.supplierId !== undefined ? patch.supplierId : supplierId,
+        maxEmi: patch.maxEmi !== undefined ? patch.maxEmi : maxEmi,
       };
       const params = new URLSearchParams();
       if (next.search.trim()) params.set("search", next.search.trim());
@@ -303,6 +312,9 @@ export function ProductsPage() {
       if (next.sort && next.sort !== "newest") params.set("sort", next.sort);
       if (next.verifiedOnly) params.set("verified", "true");
       if (next.inStockOnly) params.set("inStock", "true");
+      if (next.maxEmi != null && next.maxEmi > 0 && (next.categoryId === 7 || next.supplierId != null)) {
+        params.set("maxEmi", String(next.maxEmi));
+      }
       const qs = params.toString();
       navigate(qs ? `/products?${qs}` : "/products");
     },
@@ -317,6 +329,7 @@ export function ProductsPage() {
       verifiedOnly,
       inStockOnly,
       supplierId,
+      maxEmi,
     ],
   );
 
@@ -335,15 +348,18 @@ export function ProductsPage() {
     setSort(params.get("sort") ?? "newest");
     setVerifiedOnly(params.get("verified") === "true");
     setInStockOnly(params.get("inStock") === "true");
+    const emi = params.get("maxEmi") ? Number(params.get("maxEmi")) : null;
+    setMaxEmi(emi && emi > 0 ? emi : null);
   }, [searchString]);
 
   const applyCategory = useCallback(
     (id: number | null) => {
       setCategoryId(id);
       setPage(1);
-      writeQuery({ categoryId: id, page: 1 });
+      if (id !== 7) setMaxEmi(null);
+      writeQuery({ categoryId: id, page: 1, maxEmi: id === 7 ? maxEmi : null });
     },
-    [writeQuery],
+    [writeQuery, maxEmi],
   );
 
   // Close filter drawer when switching to desktop
@@ -364,6 +380,7 @@ export function ProductsPage() {
   }, [filterOpen]);
 
   const { data: categories } = useListCategories();
+  const selectedCategory = categories?.find((c) => c.id === categoryId);
   const {
     data,
     isLoading,
@@ -386,7 +403,70 @@ export function ProductsPage() {
     } as any),
   });
 
-  const totalPages = data ? Math.ceil(data.total / 20) : 1;
+  const supplierCars =
+    supplierId != null &&
+    ((data?.items.length ?? 0) > 0
+      ? data!.items.every((item) => isAutomotiveProduct(item))
+      : (emiItems?.length ?? 0) > 0 && emiItems!.every((item) => isAutomotiveProduct(item)));
+  const automotiveCatalog = categoryId === 7 || selectedCategory?.name === "Automotive" || supplierCars;
+  const emiFilterActive = automotiveCatalog && maxEmi != null && maxEmi > 0;
+
+  useEffect(() => {
+    if (!emiFilterActive || maxEmi == null) {
+      setEmiItems(null);
+      setEmiError(false);
+      setEmiLoading(false);
+      return;
+    }
+    let active = true;
+    setEmiLoading(true);
+    setEmiError(false);
+    (async () => {
+      const limit = 100;
+      const base = {
+        search: search || undefined,
+        categoryId: 7,
+        supplierId: supplierId ?? undefined,
+        minPrice: minPrice ? Number(minPrice) : undefined,
+        maxPrice: maxPrice ? Number(maxPrice) : undefined,
+        limit,
+        verifiedOnly: verifiedOnly ? true : undefined,
+        inStock: inStockOnly ? true : undefined,
+        sort,
+      };
+      const first = await listProducts({ ...base, page: 1 } as any);
+      const pages = Math.max(1, Math.ceil(first.total / limit));
+      const all = [...first.items];
+      for (let nextPage = 2; nextPage <= pages; nextPage += 1) {
+        const chunk = await listProducts({ ...base, page: nextPage } as any);
+        all.push(...chunk.items);
+      }
+      const matched: Product[] = [];
+      for (const product of all) {
+        const record = await getCarOnRoadPrice(product.name);
+        if (carFitsEmiBudget(record, maxEmi)) matched.push(product);
+      }
+      if (!active) return;
+      setEmiItems(matched);
+      setEmiLoading(false);
+    })().catch(() => {
+      if (!active) return;
+      setEmiItems([]);
+      setEmiError(true);
+      setEmiLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [emiFilterActive, maxEmi, search, supplierId, minPrice, maxPrice, verifiedOnly, inStockOnly, sort]);
+
+  const visibleItems = emiFilterActive
+    ? (emiItems ?? []).slice((page - 1) * 20, page * 20)
+    : (data?.items ?? []);
+  const visibleTotal = emiFilterActive ? (emiItems?.length ?? 0) : (data?.total ?? 0);
+  const listLoading = emiFilterActive ? emiLoading : isLoading;
+  const listError = emiFilterActive ? emiError : productsError;
+  const totalPages = Math.max(1, Math.ceil(visibleTotal / 20));
   const hasFilters =
     search ||
     categoryId ||
@@ -395,6 +475,7 @@ export function ProductsPage() {
     maxPrice ||
     verifiedOnly ||
     inStockOnly ||
+    maxEmi ||
     sort !== "newest";
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -420,6 +501,7 @@ export function ProductsPage() {
     setVerifiedOnly(false);
     setInStockOnly(false);
     setSort("newest");
+    setMaxEmi(null);
     setPage(1);
     navigate("/products");
   }
@@ -431,8 +513,6 @@ export function ProductsPage() {
     },
     [writeQuery],
   );
-
-  const selectedCategory = categories?.find((c) => c.id === categoryId);
 
   const filterProps = {
     categories,
@@ -461,8 +541,8 @@ export function ProductsPage() {
       setSort(v);
       writeQuery({ sort: v, page: 1 });
     },
-    resultTotal: data?.total ?? null,
-    loadingResults: isLoading || isFetching,
+    resultTotal: emiFilterActive ? (emiItems ? emiItems.length : null) : (data?.total ?? null),
+    loadingResults: emiFilterActive ? emiLoading : (isLoading || isFetching),
   };
 
   const pageTitle = selectedCategory
@@ -473,11 +553,15 @@ export function ProductsPage() {
         ? `"${search}"`
         : "All Products";
 
-  const pageCountLabel = productsError
+  const pageCountLabel = listError
     ? "Could not load products"
-    : data
-      ? `${data.total.toLocaleString()} products found`
-      : "Loading…";
+    : emiFilterActive
+      ? emiItems
+        ? `${emiItems.length.toLocaleString()} cars within ${maxEmi ? `₹${maxEmi.toLocaleString("en-IN")}` : "this"} EMI`
+        : "Loading…"
+      : data
+        ? `${data.total.toLocaleString()} products found`
+        : "Loading…";
 
   return (
     <div>
@@ -495,7 +579,7 @@ export function ProductsPage() {
         description={
           <>
             {pageCountLabel}
-            {supplierId != null && !productsError ? ` · supplier #${supplierId}` : ""}
+            {supplierId != null && !listError ? ` · supplier #${supplierId}` : ""}
           </>
         }
         actions={
@@ -573,6 +657,20 @@ export function ProductsPage() {
         )}
       </AnimatePresence>
 
+      {automotiveCatalog ? (
+        <div className="mb-5">
+          <CarEmiCalculator
+            initialBudget={maxEmi ?? 15000}
+            onViewMatches={(budget) => {
+              setCategoryId(7);
+              setMaxEmi(budget);
+              setPage(1);
+              writeQuery({ categoryId: 7, supplierId, maxEmi: budget, page: 1 });
+            }}
+          />
+        </div>
+      ) : null}
+
       <div className="flex gap-5 lg:gap-7">
         {/* Desktop sidebar */}
         <div className="hidden md:block w-60 lg:w-64 flex-shrink-0 sticky top-24 self-start">
@@ -598,7 +696,7 @@ export function ProductsPage() {
               </button>
             </div>
           )}
-          {productsError ? (
+          {listError ? (
             <div className="text-center py-20 rounded-2xl border border-secondary/10 bg-gradient-to-b from-white to-slate-50 shadow-[0_16px_40px_-22px_rgba(26,39,68,0.4)]">
               <h3 className="text-lg font-heading font-bold text-secondary mb-2">
                 Couldn’t load products
@@ -608,24 +706,35 @@ export function ProductsPage() {
               </p>
               <button
                 type="button"
-                onClick={() => void refetchProducts()}
+                onClick={() => {
+                  if (emiFilterActive) {
+                    setMaxEmi(null);
+                    writeQuery({ maxEmi: null, page: 1 });
+                    return;
+                  }
+                  void refetchProducts();
+                }}
                 disabled={isFetching}
                 className="kb-btn-primary px-6 py-2.5 text-sm disabled:opacity-60"
               >
                 {isFetching ? "Retrying…" : "Retry"}
               </button>
             </div>
-          ) : isLoading ? (
+          ) : listLoading ? (
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
             </div>
-          ) : data?.items.length === 0 ? (
+          ) : visibleItems.length === 0 ? (
             <div className="text-center py-20 rounded-2xl border border-secondary/10 bg-gradient-to-b from-white to-slate-50 shadow-[0_16px_40px_-22px_rgba(26,39,68,0.4)]">
               <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center mx-auto mb-4 border border-primary/15">
                 <Package size={28} className="text-primary" />
               </div>
-              <h3 className="text-lg font-heading font-bold text-secondary mb-2">No products found</h3>
-              <p className="text-muted-foreground text-sm mb-6">Try adjusting your search or filters</p>
+              <h3 className="text-lg font-heading font-bold text-secondary mb-2">
+                {emiFilterActive ? "No cars match this EMI budget" : "No products found"}
+              </h3>
+              <p className="text-muted-foreground text-sm mb-6">
+                {emiFilterActive ? "Increase your monthly EMI budget to view more cars." : "Try adjusting your search or filters"}
+              </p>
               <button type="button" onClick={clearFilters} className="kb-btn-primary px-6 py-2.5 text-sm">
                 Clear Filters
               </button>
@@ -633,7 +742,7 @@ export function ProductsPage() {
           ) : (
             <>
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-                {data?.items.map((product, i) => (
+                {visibleItems.map((product, i) => (
                   <motion.div
                     key={product.id}
                     role="link"

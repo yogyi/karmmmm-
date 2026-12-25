@@ -8,6 +8,7 @@ import { ProductImage } from "@/components/ProductImage";
 import { SupplierCard } from "@/components/SupplierCard";
 import { formatPriceRange } from "@/lib/utils";
 import { CarListingPrice } from "@/components/CarOnRoadPrice";
+import { CarEmiCalculator } from "@/components/CarEmiCalculator";
 
 const categoryIcons: Record<string, React.ReactNode> = {
   Cpu: <Cpu size={24} />,
@@ -239,6 +240,10 @@ export function HomePage() {
             </div>
           </section>
         )}
+
+        <CarEmiCalculator
+          onViewMatches={(budget) => navigate(`/products?categoryId=7&maxEmi=${budget}`)}
+        />
 
         {/* Featured Products */}
         <section>

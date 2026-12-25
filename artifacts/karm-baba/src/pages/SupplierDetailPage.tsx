@@ -7,6 +7,7 @@ import { StarRating } from "@/components/StarRating";
 import { ProductImage } from "@/components/ProductImage";
 import { formatPriceRange } from "@/lib/utils";
 import { CarListingPrice } from "@/components/CarOnRoadPrice";
+import { CarEmiCalculator } from "@/components/CarEmiCalculator";
 import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
 
 export function SupplierDetailPage({ params }: { params: { id: string } }) {
@@ -173,6 +174,12 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
                 <p className="text-muted-foreground text-sm leading-relaxed">{supplier.description}</p>
               </div>
             )}
+
+            {productsData?.items.some((product) => isAutomotiveProduct(product)) ? (
+              <CarEmiCalculator
+                onViewMatches={(budget) => navigate(`/products?categoryId=7&supplierId=${supplier.id}&maxEmi=${budget}`)}
+              />
+            ) : null}
 
             {/* Products */}
             {productsData && productsData.items.length > 0 && (

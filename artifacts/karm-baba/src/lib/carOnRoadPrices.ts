@@ -22,6 +22,8 @@ export type CarOnRoadPrice = {
   mileage: string;
   minOnRoad: number;
   maxOnRoad: number;
+  minEmi: number;
+  maxEmi: number;
   variants: CarPriceVariant[];
 };
 
@@ -80,13 +82,25 @@ function cleanPrice(record: CarOnRoadPrice): CarOnRoadPrice {
     };
   });
   const onRoadValues = variants.map((variant) => variant.onRoad);
+  const emiValues = variants.map((variant) => variant.emi).filter((emi) => emi > 0);
   return {
     ...record,
     mileage: usableMileage(record.mileage),
     minOnRoad: Math.min(...onRoadValues),
     maxOnRoad: Math.max(...onRoadValues),
+    minEmi: emiValues.length ? Math.min(...emiValues) : 0,
+    maxEmi: emiValues.length ? Math.max(...emiValues) : 0,
     variants,
   };
+}
+
+export function startingEmi(record: CarOnRoadPrice | null | undefined) {
+  return record?.minEmi && record.minEmi > 0 ? record.minEmi : 0;
+}
+
+export function carFitsEmiBudget(record: CarOnRoadPrice | null | undefined, budget: number) {
+  const emi = startingEmi(record);
+  return emi > 0 && emi <= budget;
 }
 
 export function loadCarOnRoadPrices() {
@@ -108,4 +122,12 @@ export async function getCarOnRoadPrice(productName: string) {
   const file = await loadCarOnRoadPrices();
   const record = file.models[carPriceKey(productName)];
   return record ? cleanPrice(record) : null;
+}
+
+export async function countCarsWithinEmiBudget(budget: number, productNames?: string[]) {
+  const file = await loadCarOnRoadPrices();
+  const records = productNames
+    ? productNames.map((name) => file.models[carPriceKey(name)]).filter(Boolean)
+    : Object.values(file.models);
+  return records.filter((record) => carFitsEmiBudget(cleanPrice(record), budget)).length;
 }
