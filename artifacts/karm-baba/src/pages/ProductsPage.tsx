@@ -8,6 +8,7 @@ import { ProductImage } from "@/components/ProductImage";
 import { PageHero } from "@/components/PageHero";
 import { formatPriceRange } from "@/lib/utils";
 import { CarListingPrice } from "@/components/CarOnRoadPrice";
+import { CarBookingDialog, type CarBookingTarget } from "@/components/CarBookingDialog";
 import { CarEmiCalculator } from "@/components/CarEmiCalculator";
 import { carFitsEmiBudget, getCarOnRoadPrice, isAutomotiveProduct } from "@/lib/carOnRoadPrices";
 
@@ -260,6 +261,7 @@ export function ProductsPage() {
   const [page, setPage] = useState(
     Math.max(1, Number(searchParams.get("page") || "1") || 1),
   );
+  const [bookingProduct, setBookingProduct] = useState<CarBookingTarget | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(
     searchParams.get("verified") === "true",
@@ -780,7 +782,7 @@ export function ProductsPage() {
                       {/* Desktop hover CTA — centered, not a bottom-stretched pill */}
                       <div className="absolute inset-0 z-[1] hidden md:flex items-center justify-center pointer-events-none bg-secondary/0 opacity-0 transition-all duration-300 group-hover:bg-secondary/50 group-hover:opacity-100">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary text-white text-[11px] font-semibold tracking-wide px-4 py-2 shadow-[0_10px_28px_-10px_rgba(255,122,0,0.85)] translate-y-2 scale-95 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-300">
-                          Request quote
+                          {isAutomotiveProduct(product) ? "View car" : "Request quote"}
                           <span aria-hidden className="text-white/90">→</span>
                         </span>
                       </div>
@@ -800,9 +802,27 @@ export function ProductsPage() {
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground mb-1 sm:mb-2 hidden sm:block">MOQ: {product.minOrder} {product.unit}</div>
-                      <span className="mt-1.5 mb-1 md:hidden inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-primary text-white text-[11px] font-bold px-2">
-                        Get quote →
-                      </span>
+                      {isAutomotiveProduct(product) ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setBookingProduct({
+                              id: product.id,
+                              name: product.name,
+                              supplierName: product.supplierName,
+                            });
+                          }}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          className="mt-1.5 mb-1 inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-secondary text-white text-[11px] font-bold px-2"
+                        >
+                          Book · ₹11,000
+                        </button>
+                      ) : (
+                        <span className="mt-1.5 mb-1 md:hidden inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-primary text-white text-[11px] font-bold px-2">
+                          Get quote →
+                        </span>
+                      )}
                       {product.reviewCount > 0 && product.rating != null ? (
                         <div className="hidden sm:block">
                           <StarRating rating={product.rating} reviewCount={product.reviewCount} size={11} />
@@ -904,6 +924,9 @@ export function ProductsPage() {
         </div>
       </div>
       </div>
+      {bookingProduct ? (
+        <CarBookingDialog product={bookingProduct} onClose={() => setBookingProduct(null)} />
+      ) : null}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { StarRating } from "@/components/StarRating";
 import { ProductImage } from "@/components/ProductImage";
 import { formatPriceRange } from "@/lib/utils";
 import { CarListingPrice } from "@/components/CarOnRoadPrice";
+import { CarBookingDialog, type CarBookingTarget } from "@/components/CarBookingDialog";
 import { CarEmiCalculator } from "@/components/CarEmiCalculator";
 import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
 
@@ -14,6 +15,7 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
   const [, navigate] = useLocation();
   const supplierId = Number(params.id);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [bookingProduct, setBookingProduct] = useState<CarBookingTarget | null>(null);
 
   const { data: supplier, isLoading, isError, isFetched, refetch } = useGetSupplier(supplierId, { query: { enabled: !!supplierId } as any });
   const { data: productsData } = useListProducts({ supplierId }, { query: { enabled: !!supplierId } as any });
@@ -190,13 +192,13 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {productsData.items.slice(0, 6).map((product, i) => (
-                    <motion.button
+                    <motion.div
                       key={product.id}
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ delay: i * 0.04 }}
                       onClick={() => navigate(`/products/${product.id}`)}
-                      className="border border-border rounded-2xl overflow-hidden hover:border-primary/30 hover:shadow-md transition-all text-left group card-hover"
+                      className="border border-border rounded-2xl overflow-hidden hover:border-primary/30 hover:shadow-md transition-all text-left group card-hover cursor-pointer"
                     >
                       <div className="kb-product-media h-28 w-full">
                         <ProductImage
@@ -215,8 +217,25 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
                             <>{formatPriceRange(product.minPrice, product.maxPrice)} <span className="font-medium text-muted-foreground">per {product.unit}</span></>
                           )}
                         </div>
+                        {isAutomotiveProduct(product) ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setBookingProduct({
+                                id: product.id,
+                                name: product.name,
+                                supplierName: supplier?.companyName,
+                              });
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            className="mt-2 w-full min-h-9 rounded-lg bg-secondary text-white text-[11px] font-bold"
+                          >
+                            Book · ₹11,000
+                          </button>
+                        ) : null}
                       </div>
-                    </motion.button>
+                    </motion.div>
                   ))}
                 </div>
                 {productsData.total > 6 && (
@@ -365,6 +384,9 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
       </div>
+      {bookingProduct ? (
+        <CarBookingDialog product={bookingProduct} onClose={() => setBookingProduct(null)} />
+      ) : null}
     </div>
   );
 }

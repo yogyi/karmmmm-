@@ -24,6 +24,14 @@ const PUBLIC_ROUTE_ALLOWLIST = [
   'storagePublicRouter.post("/storage/uploads/blob"',
   // ACL-gated object GET (public ACL or owner session)
   'storagePublicRouter.get("/storage/objects/',
+  // ₹1 Razorpay access gate
+  'router.post("/payments/access/create-order"',
+  'router.post("/payments/access/verify"',
+  'router.post("/payments/access/confirm-order"',
+  // Car booking advance
+  'router.post("/car-bookings"',
+  'router.post("/car-bookings/:id/verify"',
+  'router.post("/car-bookings/:id/confirm-order"',
 ];
 
 const MUTATING = /\b(router|storagePublicRouter)\.(post|put|patch|delete)\s*\(\s*["'`]/;

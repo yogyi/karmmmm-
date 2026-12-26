@@ -83,7 +83,7 @@ model Supplier {
   verificationStatus              String    @default("draft") @map("verification_status")
   verificationStep                Int       @default(1) @map("verification_step")
   verifiedAt                      DateTime? @map("verified_at")
-  gstin                           String?   @unique
+  gstin                           String?
   pan                             String?
   /// Last live GSTN status from verification API (e.g. Active, Cancelled).
   gstLiveStatus                   String?   @map("gst_live_status")
@@ -132,7 +132,9 @@ model Supplier {
   leads        Lead[]
   crmDeals     CrmDeal[]
   sampleOrders SampleOrder[]
+  carBookings  CarBooking[]
 
+  @@index([gstin])
   @@map("suppliers")
 }
 
@@ -162,6 +164,7 @@ model Product {
   rfqs         Rfq[]
   reviews      Review[]
   sampleOrders SampleOrder[]
+  carBookings  CarBooking[]
 
   @@map("products")
 }
@@ -213,6 +216,39 @@ model SampleOrder {
   @@index([supplierId, status])
   @@index([productId])
   @@map("sample_orders")
+}
+
+/// Car booking advance: unpaid until the ₹11,000 Razorpay payment is verified.
+model CarBooking {
+  id                Int       @id @default(autoincrement())
+  productId         Int       @map("product_id")
+  productName       String    @map("product_name")
+  supplierId        Int       @map("supplier_id")
+  supplierName      String    @map("supplier_name")
+  buyerName         String    @map("buyer_name")
+  buyerEmail        String    @map("buyer_email")
+  buyerPhone        String    @map("buyer_phone")
+  city              String
+  variant           String?
+  note              String?
+  amountPaise       Int       @map("amount_paise")
+  /// unpaid | paid
+  paymentStatus     String    @default("unpaid") @map("payment_status")
+  /// awaiting_payment | booked | cancelled
+  status            String    @default("awaiting_payment")
+  razorpayOrderId   String?   @map("razorpay_order_id")
+  razorpayPaymentId String?   @map("razorpay_payment_id")
+  paidAt            DateTime? @map("paid_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@index([productId])
+  @@index([supplierId, status])
+  @@index([razorpayOrderId])
+  @@map("car_bookings")
 }
 
 /// RFQ lifecycle: pending → responded → pending_confirm (buyer accepted, seller must confirm) → accepted | rejected.

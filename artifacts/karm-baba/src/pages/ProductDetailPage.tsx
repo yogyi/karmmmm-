@@ -11,6 +11,7 @@ import { getListReviewsQueryKey } from "@workspace/api-client-react";
 import { useShortlist } from "@/hooks/useShortlist";
 import { ProductImage, resolveProductImageUrl } from "@/components/ProductImage";
 import { CarListingPrice, CarOnRoadPriceCard } from "@/components/CarOnRoadPrice";
+import { CarBookingDialog } from "@/components/CarBookingDialog";
 import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
 import { invalidateRfqQueries } from "@/lib/rfqQueries";
 import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
@@ -145,6 +146,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   const [rfqForm, setRfqForm] = useState({ quantity: "", unit: product?.unit ?? "piece", targetPrice: "", description: "", buyerName: user?.name ?? "", buyerEmail: user?.email ?? "" });
   const [rfqSuccess, setRfqSuccess] = useState(false);
   const [rfqError, setRfqError] = useState("");
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [sampleOpen, setSampleOpen] = useState(false);
   const [sampleSuccess, setSampleSuccess] = useState(false);
   const [sampleError, setSampleError] = useState("");
@@ -674,6 +676,15 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
             </div>
           ) : (
             <div className="flex flex-col gap-2 min-w-0">
+              {isAutomotiveProduct(product) && product.inStock !== false ? (
+                <button
+                  type="button"
+                  onClick={() => setBookingOpen(true)}
+                  className="w-full bg-secondary hover:bg-secondary/90 text-white py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base transition-colors"
+                >
+                  Book car · ₹11,000 advance
+                </button>
+              ) : null}
               <div className="flex gap-2 min-w-0">
                 <button
                   onClick={() => {
@@ -879,6 +890,13 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
           </div>
         </section>
       )}
+
+      {bookingOpen && product ? (
+        <CarBookingDialog
+          product={{ id: product.id, name: product.name, supplierName: product.supplierName }}
+          onClose={() => setBookingOpen(false)}
+        />
+      ) : null}
 
       {/* RFQ Modal */}
       {rfqOpen && (

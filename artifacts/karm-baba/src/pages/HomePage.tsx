@@ -8,6 +8,7 @@ import { ProductImage } from "@/components/ProductImage";
 import { SupplierCard } from "@/components/SupplierCard";
 import { formatPriceRange } from "@/lib/utils";
 import { CarListingPrice } from "@/components/CarOnRoadPrice";
+import { CarBookingDialog, type CarBookingTarget } from "@/components/CarBookingDialog";
 import { CarEmiCalculator } from "@/components/CarEmiCalculator";
 
 const categoryIcons: Record<string, React.ReactNode> = {
@@ -48,6 +49,7 @@ function SkeletonCard() {
 export function HomePage() {
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [bookingProduct, setBookingProduct] = useState<CarBookingTarget | null>(null);
 
   const { data: featuredProducts, isLoading: loadingProducts, isError: featuredProductsError, refetch: refetchFeaturedProducts } = useGetFeaturedProducts();
   const { data: featuredSuppliers, isLoading: loadingSuppliers, isError: featuredSuppliersError, refetch: refetchFeaturedSuppliers } = useGetFeaturedSuppliers();
@@ -313,9 +315,27 @@ export function HomePage() {
                       <div className="text-primary font-bold text-sm">{formatPriceRange(product.minPrice, product.maxPrice)}</div>
                     )}
                     <div className="text-[11px] text-muted-foreground">per {product.unit} · MOQ {product.minOrder}</div>
-                    <span className="mt-2 md:hidden inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-primary text-white text-[11px] font-bold px-2">
-                      Get quote →
-                    </span>
+                    {product.categoryName === "Automotive" || product.categoryId === 7 ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setBookingProduct({
+                            id: product.id,
+                            name: product.name,
+                            supplierName: product.supplierName,
+                          });
+                        }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        className="mt-2 inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-secondary text-white text-[11px] font-bold px-2"
+                      >
+                        Book · ₹11,000
+                      </button>
+                    ) : (
+                      <span className="mt-2 md:hidden inline-flex items-center justify-center w-full min-h-10 rounded-xl bg-primary text-white text-[11px] font-bold px-2">
+                        Get quote →
+                      </span>
+                    )}
                     {product.reviewCount != null && product.reviewCount > 0 && product.rating != null ? (
                       <div className="mt-1.5"><StarRating rating={product.rating} reviewCount={product.reviewCount} size={10} /></div>
                     ) : (
@@ -609,6 +629,9 @@ export function HomePage() {
         </section>
 
       </div>
+      {bookingProduct ? (
+        <CarBookingDialog product={bookingProduct} onClose={() => setBookingProduct(null)} />
+      ) : null}
     </div>
   );
 }
