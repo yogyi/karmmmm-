@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth as useClerkAuth } from "@clerk/react";
-import { CheckCircle, ChevronLeft, Package, Pencil, Send, Star, AlertCircle, Shield, Truck, Clock, Tag, Heart, MapPin } from "lucide-react";
+import { CheckCircle, ChevronLeft, Package, Pencil, Send, Star, AlertCircle, Shield, Truck, Clock, Tag, Heart, MapPin, Boxes, Building2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useGetProduct, useGetSupplier, useListReviews, useCreateRfq, useCreateReview, useListProducts, getGetRfqQueryKey, getGetProductQueryKey, getListProductsQueryKey } from "@workspace/api-client-react";
 import { StarRating } from "@/components/StarRating";
@@ -707,6 +707,26 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   title="Save to shortlist"
                 >
                   <Heart size={18} className={has(product.id) ? "fill-primary" : ""} />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate(`/bulk-orders/new?productId=${product.id}`)}
+                  className="border border-secondary/20 bg-white hover:bg-muted text-secondary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Boxes size={16} className="shrink-0" />
+                  Bulk order
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(`/factory-visits/new?supplierId=${product.supplierId}&productId=${product.id}`)
+                  }
+                  className="border border-secondary/20 bg-white hover:bg-muted text-secondary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Building2 size={16} className="shrink-0" />
+                  Factory visit
                 </button>
               </div>
               {sampleEligible && (

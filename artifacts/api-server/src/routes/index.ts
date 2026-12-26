@@ -14,6 +14,8 @@ import shopRouter from "./shop";
 import paymentsRouter from "./payments";
 import carBookingsRouter from "./carBookings";
 import sampleOrdersRouter from "./sampleOrders";
+import bulkOrdersRouter from "./bulkOrders";
+import factoryVisitsRouter from "./factoryVisits";
 
 const router: IRouter = Router();
 
@@ -33,6 +35,8 @@ router.use(carBookingsRouter); // car booking form + ₹11,000 Razorpay advance 
 router.use(requireClerkAuth);
 router.use(rfqRouter);
 router.use(sampleOrdersRouter);
+router.use(bulkOrdersRouter);
+router.use(factoryVisitsRouter);
 router.use(usersRouter);
 router.use(storageRouter);
 router.use(leadsRouter);

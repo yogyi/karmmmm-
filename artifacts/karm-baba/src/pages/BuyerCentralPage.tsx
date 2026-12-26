@@ -278,6 +278,9 @@ export function BuyerCentralPage() {
                   { label: "Verified suppliers", path: "/suppliers?verified=true" },
                   { label: "My shortlist", path: "/shortlist" },
                   { label: "My sample orders", path: "/sample-orders" },
+                  { label: "Place a bulk order", path: "/bulk-orders/new" },
+                  { label: "My bulk orders", path: "/bulk-orders" },
+                  { label: "Request a factory visit", path: "/factory-visits/new" },
                   { label: "Post a new RFQ", path: "/rfq/new" },
                 ].map((l) => (
                   <button

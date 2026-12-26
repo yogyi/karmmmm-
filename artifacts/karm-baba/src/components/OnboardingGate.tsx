@@ -23,6 +23,8 @@ const BUYER_MARKETPLACE_PATHS = [
   "/suppliers",
   "/shortlist",
   "/rfq/new",
+  "/bulk-orders/new",
+  "/factory-visits/new",
 ];
 
 function isBuyerMarketplacePath(location: string): boolean {
@@ -79,7 +81,11 @@ export function OnboardingGate() {
         location === "/rfq" ||
         location.startsWith("/rfq?") ||
         location === "/rfq/new" ||
-        location.startsWith("/rfq/new?"))
+        location.startsWith("/rfq/new?") ||
+        location === "/bulk-orders" ||
+        location.startsWith("/bulk-orders/") ||
+        location === "/factory-visits" ||
+        location.startsWith("/factory-visits/"))
     ) {
       rememberAuthRedirect(location);
       navigate("/buyer/verify");

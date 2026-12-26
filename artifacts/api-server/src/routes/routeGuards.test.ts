@@ -75,11 +75,15 @@ describe("API route auth guards", () => {
     const usersIdx = index.indexOf("router.use(usersRouter)");
     const storageIdx = index.indexOf("router.use(storageRouter)");
     const leadsIdx = index.indexOf("router.use(leadsRouter)");
+    const bulkIdx = index.indexOf("router.use(bulkOrdersRouter)");
+    const visitsIdx = index.indexOf("router.use(factoryVisitsRouter)");
 
     expect(authIdx).toBeGreaterThan(-1);
     expect(rfqIdx).toBeGreaterThan(authIdx);
     expect(usersIdx).toBeGreaterThan(authIdx);
     expect(storageIdx).toBeGreaterThan(authIdx);
     expect(leadsIdx).toBeGreaterThan(authIdx);
+    expect(bulkIdx).toBeGreaterThan(authIdx);
+    expect(visitsIdx).toBeGreaterThan(authIdx);
   });
 });

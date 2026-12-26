@@ -727,6 +727,24 @@ export function DashboardPage() {
                 <Package size={16} /> Sample orders
               </button>
             ) : null}
+            {isSupplier ? (
+              <button
+                type="button"
+                onClick={() => navigate("/bulk-orders")}
+                className="inline-flex items-center justify-center gap-2 bg-white/15 text-white border border-white/25 min-h-11 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-white/25"
+              >
+                Bulk orders
+              </button>
+            ) : null}
+            {isSupplier ? (
+              <button
+                type="button"
+                onClick={() => navigate("/factory-visits")}
+                className="inline-flex items-center justify-center gap-2 bg-white/15 text-white border border-white/25 min-h-11 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-white/25"
+              >
+                Factory visits
+              </button>
+            ) : null}
           </>
         }
       />
@@ -1005,6 +1023,8 @@ export function DashboardPage() {
                         ? [
                             { label: "Incoming RFQs", path: "/rfq", icon: <Clock size={14} /> },
                             { label: "Sample orders", path: "/sample-orders", icon: <Package size={14} /> },
+                            { label: "Bulk orders", path: "/bulk-orders", icon: <Package size={14} /> },
+                            { label: "Factory visits", path: "/factory-visits", icon: <Package size={14} /> },
                             { label: "CRM Leads", path: "/seller/leads", icon: <MessageSquare size={14} /> },
                             {
                               label: shareSlug ? "Open shareable card" : "Create shareable card",

@@ -94,6 +94,12 @@ export function Header() {
     if (currentPath === "/rfq/new") return "Post RFQ";
     if (currentPath.startsWith("/rfq/")) return "RFQ detail";
     if (currentPath === "/rfq") return "RFQs";
+    if (currentPath === "/bulk-orders/new") return "New bulk order";
+    if (currentPath.startsWith("/bulk-orders/")) return "Bulk order";
+    if (currentPath === "/bulk-orders") return "Bulk orders";
+    if (currentPath === "/factory-visits/new") return "Factory visit";
+    if (currentPath.startsWith("/factory-visits/")) return "Visit request";
+    if (currentPath === "/factory-visits") return "Factory visits";
     if (currentPath === "/shortlist") return "Shortlist";
     if (currentPath === "/account") return "Account";
     if (currentPath.startsWith("/products/")) return "Product";
@@ -117,12 +123,20 @@ export function Header() {
       (inSellerCentral ||
         currentPath === "/rfq" ||
         currentPath.startsWith("/rfq/") ||
+        currentPath === "/bulk-orders" ||
+        currentPath.startsWith("/bulk-orders/") ||
+        currentPath === "/factory-visits" ||
+        currentPath.startsWith("/factory-visits/") ||
         currentPath === "/account"));
   const buyerBoardActive =
     !!isBuyer &&
     (inBuyerCentral ||
       currentPath === "/rfq" ||
       currentPath.startsWith("/rfq/") ||
+      currentPath === "/bulk-orders" ||
+      currentPath.startsWith("/bulk-orders/") ||
+      currentPath === "/factory-visits" ||
+      currentPath.startsWith("/factory-visits/") ||
       currentPath === "/shortlist" ||
       currentPath === "/products" ||
       currentPath.startsWith("/products/") ||
@@ -320,6 +334,8 @@ export function Header() {
               { label: "Verification", path: "/seller/verify" },
               { label: "Incoming RFQs", path: "/rfq" },
               { label: "Samples", path: "/sample-orders" },
+              { label: "Bulk orders", path: "/bulk-orders" },
+              { label: "Visits", path: "/factory-visits" },
             ].map((item) => {
               const active = isNavActive(item.path);
               return (
@@ -621,6 +637,8 @@ export function Header() {
                       path: "/sample-orders",
                       icon: <Package size={13} />,
                     },
+                    { label: "Bulk orders", path: "/bulk-orders", icon: null },
+                    { label: "Factory visits", path: "/factory-visits", icon: null },
                     { label: "Shortlist", path: "/shortlist", icon: <Heart size={13} /> },
                   ]
                 : [
@@ -682,6 +700,8 @@ export function Header() {
                     path: buyerVerifyPending ? "/buyer/verify" : "/rfq",
                   },
                   { label: "Sample orders", path: "/sample-orders" },
+                  { label: "Bulk orders", path: "/bulk-orders" },
+                  { label: "Factory visits", path: "/factory-visits" },
                   { label: "Shortlist", path: "/shortlist" },
                 ]
               : isLoggedIn && isSeller
@@ -694,11 +714,15 @@ export function Header() {
                     { label: "Verification", path: "/seller/verify" },
                     { label: "RFQs", path: "/rfq" },
                     { label: "Sample orders", path: "/sample-orders" },
+                    { label: "Bulk orders", path: "/bulk-orders" },
+                    { label: "Factory visits", path: "/factory-visits" },
                   ]
                 : [
                     { label: "All Products", path: "/products" },
                     { label: "Suppliers", path: "/suppliers" },
                     { label: "Request quote", path: "/rfq/new" },
+                    { label: "Bulk orders", path: "/bulk-orders" },
+                    { label: "Factory visits", path: "/factory-visits" },
                     { label: "Sample orders", path: "/sample-orders" },
                     { label: "Shortlist", path: "/shortlist" },
                   ]

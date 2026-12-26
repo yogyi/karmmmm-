@@ -59,6 +59,8 @@ model User {
   reviews      Review[]      @relation("ReviewAuthor")
   leads        Lead[]        @relation("LeadBuyer")
   sampleOrders SampleOrder[] @relation("SampleOrderBuyer")
+  bulkOrders   BulkOrder[]   @relation("BulkOrderBuyer")
+  factoryVisits FactoryVisit[] @relation("FactoryVisitBuyer")
 
   @@map("users")
 }
@@ -133,6 +135,8 @@ model Supplier {
   crmDeals     CrmDeal[]
   sampleOrders SampleOrder[]
   carBookings  CarBooking[]
+  bulkOrders   BulkOrder[]
+  factoryVisits FactoryVisit[]
 
   @@index([gstin])
   @@map("suppliers")
@@ -165,6 +169,8 @@ model Product {
   reviews      Review[]
   sampleOrders SampleOrder[]
   carBookings  CarBooking[]
+  bulkOrders   BulkOrder[]
+  factoryVisits FactoryVisit[]
 
   @@map("products")
 }
@@ -576,4 +582,81 @@ model CrmAttachment {
   @@index([leadId])
   @@index([dealId])
   @@map("crm_attachments")
+}
+
+/// Directed bulk purchase request for any category listing.
+model BulkOrder {
+  id              Int       @id @default(autoincrement())
+  productId       Int       @map("product_id")
+  productName     String    @map("product_name")
+  categoryName    String?   @map("category_name")
+  supplierId      Int       @map("supplier_id")
+  supplierName    String    @map("supplier_name")
+  buyerId         Int       @map("buyer_id")
+  buyerName       String    @map("buyer_name")
+  buyerEmail      String    @map("buyer_email")
+  quantity        Int
+  unit            String
+  minOrder        Int       @map("min_order")
+  targetPrice     Decimal?  @map("target_price") @db.Decimal(12, 2)
+  quotedUnitPrice Decimal?  @map("quoted_unit_price") @db.Decimal(12, 2)
+  quotedTotal     Decimal?  @map("quoted_total") @db.Decimal(14, 2)
+  quotedLeadDays  Int?      @map("quoted_lead_days")
+  deliveryCity    String    @map("delivery_city")
+  deliveryState   String    @map("delivery_state")
+  deliveryPincode String    @map("delivery_pincode")
+  neededBy        DateTime? @map("needed_by")
+  contactPhone    String    @map("contact_phone")
+  packagingNote   String?   @map("packaging_note")
+  note            String?
+  sellerMessage   String?   @map("seller_message")
+  /// submitted | quoted | confirmed | completed | declined | cancelled
+  status          String    @default("submitted")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  buyer    User     @relation("BulkOrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+
+  @@index([buyerId, status])
+  @@index([supplierId, status])
+  @@index([productId])
+  @@map("bulk_orders")
+}
+
+/// Buyer request to visit a supplier factory or plant.
+model FactoryVisit {
+  id            Int       @id @default(autoincrement())
+  supplierId    Int       @map("supplier_id")
+  supplierName  String    @map("supplier_name")
+  productId     Int?      @map("product_id")
+  productName   String?   @map("product_name")
+  buyerId       Int       @map("buyer_id")
+  buyerName     String    @map("buyer_name")
+  buyerEmail    String    @map("buyer_email")
+  contactName   String    @map("contact_name")
+  contactPhone  String    @map("contact_phone")
+  city          String
+  preferredDate DateTime  @map("preferred_date")
+  alternateDate DateTime? @map("alternate_date")
+  scheduledAt   DateTime? @map("scheduled_at")
+  visitorCount  Int       @map("visitor_count")
+  visitorNames  String    @map("visitor_names")
+  /// quality_audit | sample_review | bulk_negotiation | production_capacity | plant_inspection
+  purpose       String
+  note          String?
+  sellerMessage String?   @map("seller_message")
+  /// requested | confirmed | completed | declined | cancelled
+  status        String    @default("requested")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  product  Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  buyer    User     @relation("FactoryVisitBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+
+  @@index([buyerId, status])
+  @@index([supplierId, status])
+  @@map("factory_visits")
 }

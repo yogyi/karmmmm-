@@ -140,6 +140,8 @@ export function Footer() {
                 { label: "Find Suppliers", path: "/suppliers" },
                 { label: "Request Quote", path: "/rfq/new" },
                 { label: "Sample orders", path: "/sample-orders" },
+                { label: "Bulk orders", path: "/bulk-orders" },
+                { label: "Factory visits", path: "/factory-visits" },
                 { label: "Buyer Central", path: "/buyer" },
               ].map((link) => (
                 <li key={link.path}>
@@ -171,6 +173,8 @@ export function Footer() {
                   ? [
                       { label: "Incoming RFQs", path: "/rfq" },
                       { label: "Sample orders", path: "/sample-orders" },
+                      { label: "Bulk orders", path: "/bulk-orders" },
+                      { label: "Factory visits", path: "/factory-visits" },
                     ]
                   : []),
               ].map((link) => (

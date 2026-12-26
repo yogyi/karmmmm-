@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { CheckCircle, ChevronLeft, MapPin, Users, Clock, Star, Send, Award, Package, TrendingUp, AlertCircle } from "lucide-react";
+import { CheckCircle, ChevronLeft, MapPin, Users, Clock, Star, Send, Award, Package, TrendingUp, AlertCircle, Boxes, Building2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
 import { useGetSupplier, useListProducts, useListReviews } from "@workspace/api-client-react";
 import { StarRating } from "@/components/StarRating";
@@ -13,6 +14,7 @@ import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
 
 export function SupplierDetailPage({ params }: { params: { id: string } }) {
   const [, navigate] = useLocation();
+  const { user } = useAuth();
   const supplierId = Number(params.id);
   const [logoFailed, setLogoFailed] = useState(false);
   const [bookingProduct, setBookingProduct] = useState<CarBookingTarget | null>(null);
@@ -154,13 +156,31 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
               <StarRating rating={supplier.rating} reviewCount={supplier.reviewCount} size={16} />
             </div>
 
-            <div className="sm:mt-14 flex gap-2 flex-shrink-0">
+            <div className="sm:mt-14 flex flex-wrap gap-2 flex-shrink-0">
               <button
                 onClick={() => navigate(`/rfq/new?supplierId=${supplier.id}&supplierName=${encodeURIComponent(supplier.companyName)}`)}
                 className="bg-primary hover:bg-primary/90 text-white px-5 min-h-11 rounded-xl font-semibold flex items-center gap-2 transition-all hover:shadow-lg hover:shadow-primary/25"
               >
                 <Send size={15} /> Send Inquiry
               </button>
+              {user?.role !== "seller" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/bulk-orders/new?supplierId=${supplier.id}`)}
+                    className="border border-border bg-white hover:bg-muted text-secondary px-4 min-h-11 rounded-xl font-semibold flex items-center gap-2"
+                  >
+                    <Boxes size={15} /> Bulk order
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/factory-visits/new?supplierId=${supplier.id}`)}
+                    className="border border-border bg-white hover:bg-muted text-secondary px-4 min-h-11 rounded-xl font-semibold flex items-center gap-2"
+                  >
+                    <Building2 size={15} /> Factory visit
+                  </button>
+                </>
+              ) : null}
             </div>
           </div>
         </div>
@@ -380,6 +400,24 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
               >
                 Send Inquiry →
               </button>
+              {user?.role !== "seller" ? (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/bulk-orders/new?supplierId=${supplier.id}`)}
+                    className="bg-white/10 hover:bg-white/15 text-white min-h-10 rounded-xl text-xs font-semibold"
+                  >
+                    Bulk order
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/factory-visits/new?supplierId=${supplier.id}`)}
+                    className="bg-white/10 hover:bg-white/15 text-white min-h-10 rounded-xl text-xs font-semibold"
+                  >
+                    Factory visit
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

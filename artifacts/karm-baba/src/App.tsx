@@ -20,6 +20,12 @@ import { RfqListPage } from "@/pages/RfqListPage";
 import { RfqDetailPage } from "@/pages/RfqDetailPage";
 import { SampleOrdersListPage } from "@/pages/SampleOrdersListPage";
 import { SampleOrderDetailPage } from "@/pages/SampleOrderDetailPage";
+import { BulkOrdersListPage } from "@/pages/BulkOrdersListPage";
+import { BulkOrderNewPage } from "@/pages/BulkOrderNewPage";
+import { BulkOrderDetailPage } from "@/pages/BulkOrderDetailPage";
+import { FactoryVisitsListPage } from "@/pages/FactoryVisitsListPage";
+import { FactoryVisitNewPage } from "@/pages/FactoryVisitNewPage";
+import { FactoryVisitDetailPage } from "@/pages/FactoryVisitDetailPage";
 import { ShortlistPage } from "@/pages/ShortlistPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -83,6 +89,12 @@ function Router() {
       <Route path="/rfq" component={() => <PageLayout><RfqListPage /></PageLayout>} />
       <Route path="/sample-orders/:id" component={({ params }) => <PageLayout><SampleOrderDetailPage params={params} /></PageLayout>} />
       <Route path="/sample-orders" component={() => <PageLayout><SampleOrdersListPage /></PageLayout>} />
+      <Route path="/bulk-orders/new" component={() => <PageLayout><BulkOrderNewPage /></PageLayout>} />
+      <Route path="/bulk-orders/:id" component={({ params }) => <PageLayout><BulkOrderDetailPage params={params} /></PageLayout>} />
+      <Route path="/bulk-orders" component={() => <PageLayout><BulkOrdersListPage /></PageLayout>} />
+      <Route path="/factory-visits/new" component={() => <PageLayout><FactoryVisitNewPage /></PageLayout>} />
+      <Route path="/factory-visits/:id" component={({ params }) => <PageLayout><FactoryVisitDetailPage params={params} /></PageLayout>} />
+      <Route path="/factory-visits" component={() => <PageLayout><FactoryVisitsListPage /></PageLayout>} />
       <Route path="/shortlist" component={() => <PageLayout><ShortlistPage /></PageLayout>} />
       <Route path="/buyer/verify" component={() => <AuthLayout><BuyerVerifyPage /></AuthLayout>} />
       <Route path="/buyer" component={() => <PageLayout><BuyerCentralPage /></PageLayout>} />
