@@ -8,11 +8,10 @@ import {
 } from "../lib/authorize";
 import { buyerNeedsKyc } from "../lib/buyerKyc";
 import {
-  isSampleEligible,
-  isValidSampleGrams,
-  SAMPLE_QTY_MAX,
-  SAMPLE_QTY_MIN,
-  SAMPLE_UNIT,
+  repeatSwatchError,
+  resolveSampleQuantity,
+  sampleKindFor,
+  SWATCH_UNIT,
 } from "../lib/sampleEligibility";
 import { buildWhatsappE164 } from "../lib/phoneDialCodes";
 import {
@@ -261,16 +260,6 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
     return;
   }
 
-  const quantity = Math.floor(
-    typeof body.quantity === "number" ? body.quantity : Number(body.quantity ?? SAMPLE_QTY_MIN),
-  );
-  if (!isValidSampleGrams(quantity)) {
-    res.status(400).json({
-      error: `Sample quantity must be between ${SAMPLE_QTY_MIN} and ${SAMPLE_QTY_MAX} grams`,
-    });
-    return;
-  }
-
   const shipName = String(body.shipName ?? "").trim();
   const shipPhoneRaw = String(body.shipPhone ?? "").trim();
   const shipPhoneDial = String(body.shipPhoneDial ?? "").trim();
@@ -305,22 +294,41 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
     return;
   }
 
-  const eligible = isSampleEligible({
+  const sampleKind = sampleKindFor({
     inStock: product.inStock,
     samplesAllowed: product.samplesAllowed,
+    name: product.name,
     tags: product.tags,
     categorySlug: product.category?.slug ?? null,
   });
-  if (!eligible) {
+  if (sampleKind === "none") {
     res.status(400).json({
       error: "This product is not eligible for sample orders",
     });
     return;
   }
+  const size = resolveSampleQuantity(sampleKind, body.quantity);
+  if ("error" in size) {
+    res.status(400).json({ error: size.error });
+    return;
+  }
+  const { quantity, unit } = size;
 
   if (parseLinkedSupplierId(dbUser) === product.supplierId) {
     res.status(400).json({ error: "You cannot request a sample from your own shop" });
     return;
+  }
+
+  if (sampleKind === "swatch") {
+    const earlier = await prisma.sampleOrder.findMany({
+      where: { buyerId: dbUser.id, productId: product.id, unit: SWATCH_UNIT },
+      select: { status: true },
+    });
+    const repeatError = repeatSwatchError(earlier.map((order) => order.status));
+    if (repeatError) {
+      res.status(409).json({ error: repeatError });
+      return;
+    }
   }
 
   const quote = quoteSampleFreight({
@@ -341,7 +349,7 @@ router.post("/sample-orders", requireClerkAuth, async (req, res): Promise<void> 
       buyerName: buyerDisplayName(dbUser, typeof body.buyerName === "string" ? body.buyerName : undefined),
       buyerEmail: dbUser.email,
       quantity,
-      unit: SAMPLE_UNIT,
+      unit,
       note: typeof body.note === "string" ? body.note.trim() || null : null,
       shipName,
       shipPhone,

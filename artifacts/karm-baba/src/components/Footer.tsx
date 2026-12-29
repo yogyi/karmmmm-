@@ -219,6 +219,7 @@ export function Footer() {
           <div className="px-2">© {new Date().getFullYear()} Karm Baba Ventures Pvt. Ltd. All rights reserved.</div>
           <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
             {[
+              { label: "Delivery Times", path: "/delivery-times" },
               { label: "Privacy Policy", path: "/privacy" },
               { label: "Terms of Service", path: "/terms" },
               { label: "Refund Policy", path: "/refund" },

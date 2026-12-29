@@ -11,6 +11,7 @@ import { CarListingPrice } from "@/components/CarOnRoadPrice";
 import { CarBookingDialog, type CarBookingTarget } from "@/components/CarBookingDialog";
 import { CarEmiCalculator } from "@/components/CarEmiCalculator";
 import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
+import { AUTOMOTIVE_PARAM, bulkLabel, visitLabel } from "@/lib/tradeLabels";
 
 export function SupplierDetailPage({ params }: { params: { id: string } }) {
   const [, navigate] = useLocation();
@@ -92,6 +93,10 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
 
   if (!supplier) return null;
 
+  const automotiveSupplier =
+    !!productsData?.items.length && productsData.items.every((product) => isAutomotiveProduct(product));
+  const tradeParam = automotiveSupplier ? `&${AUTOMOTIVE_PARAM}` : "";
+
   return (
     <div>
       {/* Cover */}
@@ -167,17 +172,17 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
                 <>
                   <button
                     type="button"
-                    onClick={() => navigate(`/bulk-orders/new?supplierId=${supplier.id}`)}
+                    onClick={() => navigate(`/bulk-orders/new?supplierId=${supplier.id}${tradeParam}`)}
                     className="border border-border bg-white hover:bg-muted text-secondary px-4 min-h-11 rounded-xl font-semibold flex items-center gap-2"
                   >
-                    <Boxes size={15} /> Bulk order
+                    <Boxes size={15} /> {bulkLabel(automotiveSupplier)}
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate(`/factory-visits/new?supplierId=${supplier.id}`)}
+                    onClick={() => navigate(`/factory-visits/new?supplierId=${supplier.id}${tradeParam}`)}
                     className="border border-border bg-white hover:bg-muted text-secondary px-4 min-h-11 rounded-xl font-semibold flex items-center gap-2"
                   >
-                    <Building2 size={15} /> Factory visit
+                    <Building2 size={15} /> {visitLabel(automotiveSupplier)}
                   </button>
                 </>
               ) : null}
@@ -404,17 +409,17 @@ export function SupplierDetailPage({ params }: { params: { id: string } }) {
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => navigate(`/bulk-orders/new?supplierId=${supplier.id}`)}
+                    onClick={() => navigate(`/bulk-orders/new?supplierId=${supplier.id}${tradeParam}`)}
                     className="bg-white/10 hover:bg-white/15 text-white min-h-10 rounded-xl text-xs font-semibold"
                   >
-                    Bulk order
+                    {bulkLabel(automotiveSupplier)}
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate(`/factory-visits/new?supplierId=${supplier.id}`)}
+                    onClick={() => navigate(`/factory-visits/new?supplierId=${supplier.id}${tradeParam}`)}
                     className="bg-white/10 hover:bg-white/15 text-white min-h-10 rounded-xl text-xs font-semibold"
                   >
-                    Factory visit
+                    {visitLabel(automotiveSupplier)}
                   </button>
                 </div>
               ) : null}

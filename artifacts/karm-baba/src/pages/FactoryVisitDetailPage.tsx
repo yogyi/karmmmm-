@@ -10,10 +10,10 @@ import {
   declineFactoryVisit,
   formatDateLabel,
   getFactoryVisit,
-  VISIT_PURPOSE_LABEL,
   VISIT_STATUS_LABEL,
   type FactoryVisit,
 } from "@/lib/tradeOrders";
+import { isDealerVisit, visitLabel, visitPurposeLabel } from "@/lib/tradeLabels";
 
 export function FactoryVisitDetailPage({ params }: { params: { id: string } }) {
   const id = Number(params.id);
@@ -77,28 +77,29 @@ export function FactoryVisitDetailPage({ params }: { params: { id: string } }) {
   if (!row) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-10">
-        <p className="text-sm text-red-600">{error || "Factory visit not found"}</p>
+        <p className="text-sm text-red-600">{error || "Visit not found"}</p>
       </div>
     );
   }
 
   const st = VISIT_STATUS_LABEL[row.status] ?? VISIT_STATUS_LABEL.requested;
+  const dealer = isDealerVisit(row);
   const isBuyerOwner = user?.id === row.buyerId;
   const isSupplierOwner = isSeller && user?.supplierId === row.supplierId;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <button type="button" onClick={() => navigate("/factory-visits")} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
-        <ChevronLeft size={16} /> Factory visits
+        <ChevronLeft size={16} /> {dealer ? "Dealer visits" : "Factory visits"}
       </button>
 
       <div className="rounded-2xl border border-border bg-white p-6 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-primary mb-1">Visit #{row.id}</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-primary mb-1">{visitLabel(dealer)} #{row.id}</p>
             <h1 className="font-heading text-2xl font-bold">{row.supplierName}</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              {VISIT_PURPOSE_LABEL[row.purpose] ?? row.purpose}
+              {visitPurposeLabel(row.purpose)}
               {row.productName ? ` · ${row.productName}` : ""}
             </p>
           </div>
@@ -127,7 +128,7 @@ export function FactoryVisitDetailPage({ params }: { params: { id: string } }) {
         {isSupplierOwner && row.status === "requested" ? (
           <div className="space-y-3 border-t border-border pt-4">
             <input className="kb-field" type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} />
-            <textarea className="kb-field min-h-20" placeholder="Gate pass, timing, and host contact" value={sellerMessage} onChange={(e) => setSellerMessage(e.target.value)} />
+            <textarea className="kb-field min-h-20" placeholder={dealer ? "Showroom address, timing, and contact person" : "Gate pass, timing, and host contact"} value={sellerMessage} onChange={(e) => setSellerMessage(e.target.value)} />
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy} className="kb-btn-primary px-4 py-2.5 text-sm" onClick={() => void run((token) => confirmFactoryVisit(token, row.id, { scheduledDate, sellerMessage }))}>
                 Confirm visit

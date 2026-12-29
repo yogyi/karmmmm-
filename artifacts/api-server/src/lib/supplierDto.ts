@@ -17,7 +17,7 @@ export const PUBLIC_SUPPLIER_SELECT = {
   coverUrl: true,
   videoUrl: true,
   shareImageUrl: true,
-  /** Kept for ordering; public `verified` is computed from certificate OCR below. */
+  /** Kept for ordering; public `verified` is computed from GST checks below. */
   verified: true,
   gstVerified: true,
   gstLiveVerifiedAt: true,
@@ -40,21 +40,25 @@ export type PublicSupplierRow = Prisma.SupplierGetPayload<{
 }>;
 
 /**
- * Public "Verified" badge = GST certificate OCR passed (unique certificate upload).
- * Entering GSTIN / live GSTN check alone never grants this badge.
+ * Public "Verified" badge = live GSTIN check passed, or GST certificate OCR passed.
+ * Typing a GSTIN without a successful GSTN lookup does not grant this badge.
  */
 export function hasGstApiVerifiedBadge(s: {
   gstVerified?: boolean | null;
   gstLiveVerifiedAt?: Date | string | null;
   gstCertificateOcrVerifiedAt?: Date | string | null;
 }): boolean {
-  return s.gstCertificateOcrVerifiedAt != null;
+  if (s.gstCertificateOcrVerifiedAt != null) return true;
+  return s.gstVerified === true && s.gstLiveVerifiedAt != null;
 }
 
 /** Prisma where-clause for suppliers that earned the GST Verified badge. */
-export const GST_API_VERIFIED_WHERE = {
-  gstCertificateOcrVerifiedAt: { not: null },
-} as const;
+export const GST_API_VERIFIED_WHERE: Prisma.SupplierWhereInput = {
+  OR: [
+    { gstCertificateOcrVerifiedAt: { not: null } },
+    { gstVerified: true, gstLiveVerifiedAt: { not: null } },
+  ],
+};
 
 const SENSITIVE_KEYS = [
   "pan",
@@ -89,7 +93,7 @@ export function mapOwnerSupplier(s: SupplierRow) {
     gstCertificateOcrVerifiedAt: s.gstCertificateOcrVerifiedAt
       ? s.gstCertificateOcrVerifiedAt.toISOString()
       : null,
-    /** Public badge eligibility (GST certificate OCR). Distinct from KYC `verificationStatus`. */
+    /** Public badge eligibility (live GSTIN or certificate OCR). Distinct from KYC `verificationStatus`. */
     gstBadge: hasGstApiVerifiedBadge(s),
     businessEmailOtpExpiresAt: s.businessEmailOtpExpiresAt
       ? s.businessEmailOtpExpiresAt.toISOString()

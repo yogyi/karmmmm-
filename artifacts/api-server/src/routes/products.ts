@@ -15,7 +15,7 @@ import { requireClerkAuth } from "../lib/auth";
 import { canAccessSupplier, getAuthenticatedDbUser, isAdmin, isSellerOrAdmin } from "../lib/authorize";
 import { findOrCreateCategory, readCustomCategory } from "../lib/categories";
 import { hasGstApiVerifiedBadge, GST_API_VERIFIED_WHERE } from "../lib/supplierDto";
-import { isSampleEligible } from "../lib/sampleEligibility";
+import { isSampleBlockedByCategoryOrTags, sampleKindFor } from "../lib/sampleEligibility";
 
 const router: IRouter = Router();
 
@@ -42,6 +42,13 @@ async function enrichProduct(product: ProductRow) {
 
   const samplesAllowed = product.samplesAllowed === true;
   const tags = product.tags ?? [];
+  const sampleKind = sampleKindFor({
+    inStock: product.inStock,
+    samplesAllowed,
+    name: product.name,
+    tags,
+    categorySlug: category?.slug ?? null,
+  });
 
   return {
     ...product,
@@ -55,12 +62,8 @@ async function enrichProduct(product: ProductRow) {
     images: product.images ?? [],
     tags,
     samplesAllowed,
-    sampleEligible: isSampleEligible({
-      inStock: product.inStock,
-      samplesAllowed,
-      tags,
-      categorySlug: category?.slug ?? null,
-    }),
+    sampleEligible: sampleKind !== "none",
+    sampleKind,
     createdAt: product.createdAt.toISOString(),
   };
 }
@@ -304,10 +307,7 @@ router.post("/products", requireClerkAuth, async (req, res): Promise<void> => {
   });
   const tagsForSamples = parsed.data.tags ?? [];
   let samplesAllowed = parsed.data.samplesAllowed === true;
-  if (
-    categoryForSamples?.slug === "automotive" ||
-    tagsForSamples.some((t) => /car|automotive|vehicle/i.test(String(t)))
-  ) {
+  if (isSampleBlockedByCategoryOrTags(categoryForSamples?.slug, tagsForSamples)) {
     samplesAllowed = false;
   }
 
@@ -431,10 +431,7 @@ router.patch("/products/:id", requireClerkAuth, async (req, res): Promise<void> 
     where: { id: nextCategoryId },
     select: { slug: true },
   });
-  if (
-    cat?.slug === "automotive" ||
-    nextTags.some((t) => /car|automotive|vehicle/i.test(String(t)))
-  ) {
+  if (isSampleBlockedByCategoryOrTags(cat?.slug, nextTags)) {
     data.samplesAllowed = false;
   }
 

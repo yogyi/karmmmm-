@@ -33,5 +33,7 @@ export interface Product {
   tags?: string[];
   samplesAllowed?: boolean;
   sampleEligible?: boolean;
+  /** Computed from category and product type — swatch for mink blankets and carpets, none for comforters and cars */
+  sampleKind?: 'none' | 'swatch' | 'grams';
   createdAt: string;
 }

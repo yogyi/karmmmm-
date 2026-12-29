@@ -23,6 +23,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import logoUrl from "@assets/logo_1780688383558.png";
 import { workspaceHomePath } from "@/lib/workspaceHome";
 import { buyerHomePath, needsBuyerKyc } from "@/lib/buyerKyc";
+import { isAutomotiveSearch } from "@/lib/tradeLabels";
 import { useUser } from "@clerk/react";
 
 export function Header() {
@@ -94,10 +95,10 @@ export function Header() {
     if (currentPath === "/rfq/new") return "Post RFQ";
     if (currentPath.startsWith("/rfq/")) return "RFQ detail";
     if (currentPath === "/rfq") return "RFQs";
-    if (currentPath === "/bulk-orders/new") return "New bulk order";
-    if (currentPath.startsWith("/bulk-orders/")) return "Bulk order";
+    if (currentPath === "/bulk-orders/new") return isAutomotiveSearch(currentSearch) ? "Fleet enquiry" : "New bulk order";
+    if (currentPath.startsWith("/bulk-orders/")) return "Request detail";
     if (currentPath === "/bulk-orders") return "Bulk orders";
-    if (currentPath === "/factory-visits/new") return "Factory visit";
+    if (currentPath === "/factory-visits/new") return isAutomotiveSearch(currentSearch) ? "Dealer visit" : "Factory visit";
     if (currentPath.startsWith("/factory-visits/")) return "Visit request";
     if (currentPath === "/factory-visits") return "Factory visits";
     if (currentPath === "/shortlist") return "Shortlist";
@@ -111,6 +112,7 @@ export function Header() {
       return currentSearch.get("verified") === "true" ? "Verified suppliers" : "Suppliers";
     }
     if (currentPath === "/") return "Marketplace";
+    if (currentPath === "/delivery-times") return "Delivery times";
     if (currentPath === "/privacy") return "Privacy";
     if (currentPath === "/terms") return "Terms";
     if (currentPath === "/refund") return "Refunds";

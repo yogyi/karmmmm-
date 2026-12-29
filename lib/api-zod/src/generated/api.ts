@@ -70,6 +70,7 @@ export const ListProductsResponse = zod.object({
   "tags": zod.array(zod.string()).optional(),
   "samplesAllowed": zod.boolean().optional(),
   "sampleEligible": zod.boolean().optional(),
+  "sampleKind": zod.enum(['none', 'swatch', 'grams']).optional(),
   "createdAt": zod.string()
 })),
   "total": zod.number(),
@@ -124,6 +125,7 @@ export const GetFeaturedProductsResponseItem = zod.object({
   "tags": zod.array(zod.string()).optional(),
   "samplesAllowed": zod.boolean().optional(),
   "sampleEligible": zod.boolean().optional(),
+  "sampleKind": zod.enum(['none', 'swatch', 'grams']).optional(),
   "createdAt": zod.string()
 })
 export const GetFeaturedProductsResponse = zod.array(GetFeaturedProductsResponseItem)
@@ -158,6 +160,7 @@ export const GetProductResponse = zod.object({
   "tags": zod.array(zod.string()).optional(),
   "samplesAllowed": zod.boolean().optional(),
   "sampleEligible": zod.boolean().optional(),
+  "sampleKind": zod.enum(['none', 'swatch', 'grams']).optional(),
   "createdAt": zod.string()
 })
 
@@ -204,6 +207,7 @@ export const UpdateProductResponse = zod.object({
   "tags": zod.array(zod.string()).optional(),
   "samplesAllowed": zod.boolean().optional(),
   "sampleEligible": zod.boolean().optional(),
+  "sampleKind": zod.enum(['none', 'swatch', 'grams']).optional(),
   "createdAt": zod.string()
 })
 

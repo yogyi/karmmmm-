@@ -1030,7 +1030,11 @@ components:
           type: boolean
         sampleEligible:
           type: boolean
-          description: Computed — samplesAllowed, in stock, and not automotive/cars
+          description: Computed — true when sampleKind is not none
+        sampleKind:
+          type: string
+          enum: [none, swatch, grams]
+          description: Computed from category and product type — swatch for mink blankets and carpets, none for comforters and cars
         createdAt:
           type: string
 

@@ -7,10 +7,10 @@ import { PageHero } from "@/components/PageHero";
 import {
   formatDateLabel,
   listFactoryVisits,
-  VISIT_PURPOSE_LABEL,
   VISIT_STATUS_LABEL,
   type FactoryVisit,
 } from "@/lib/tradeOrders";
+import { isDealerVisit, visitLabel, visitPurposeLabel } from "@/lib/tradeLabels";
 
 export function FactoryVisitsListPage() {
   const [, navigate] = useLocation();
@@ -60,12 +60,22 @@ export function FactoryVisitsListPage() {
     );
   }
 
+  const dealerOnly = items.length > 0 && items.every(isDealerVisit);
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       <PageHero
-        title={isSeller ? "Factory visit requests" : "My factory visits"}
+        title={
+          dealerOnly
+            ? isSeller ? "Dealer visit requests" : "My dealer visits"
+            : isSeller ? "Factory visit requests" : "My factory visits"
+        }
         description={
-          isSeller
+          dealerOnly
+            ? isSeller
+              ? "Confirm visit dates and share showroom details with buyers."
+              : "Track your dealer visits for inspections, test drives and price discussions."
+            : isSeller
             ? "Confirm visit dates and share plant instructions with buyers."
             : "Request a plant visit for quality checks, samples, or bulk negotiation."
         }
@@ -122,9 +132,10 @@ export function FactoryVisitsListPage() {
                 <button type="button" onClick={() => navigate(`/factory-visits/${row.id}`)} className="w-full text-left rounded-2xl border border-border bg-white p-4 hover:border-primary/40 hover:shadow-sm transition-all">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-primary">{visitLabel(isDealerVisit(row))}</p>
                       <p className="font-semibold text-secondary truncate">{row.supplierName}</p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {VISIT_PURPOSE_LABEL[row.purpose] ?? row.purpose} · {formatDateLabel(row.preferredDate)}
+                        {visitPurposeLabel(row.purpose)} · {formatDateLabel(row.preferredDate)}
                         {isSeller ? ` · ${row.buyerName}` : ""}
                       </p>
                     </div>

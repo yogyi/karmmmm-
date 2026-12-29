@@ -47,7 +47,8 @@ export type SampleFreightQuote = {
 
 export type CreateSampleOrderInput = {
   productId: number;
-  quantity: number;
+  /** Grams; left out for fabric swatches. */
+  quantity?: number;
   note?: string;
   buyerName?: string;
   shipName: string;
@@ -196,6 +197,10 @@ export const SAMPLE_STATUS_LABEL: Record<
 export const SAMPLE_GRAM_MIN = 250;
 export const SAMPLE_GRAM_MAX = 500;
 export const SAMPLE_GRAM_UNIT = "g";
+
+export function sampleSizeLabel(row: Pick<SampleOrder, "quantity" | "unit">): string {
+  return row.unit === "swatch" ? "Fabric swatch" : `${row.quantity} ${row.unit}`;
+}
 
 export function clampSampleGrams(value: number): number {
   const grams = Math.round(Number(value) || SAMPLE_GRAM_MIN);

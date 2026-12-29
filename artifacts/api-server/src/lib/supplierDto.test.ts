@@ -59,7 +59,7 @@ describe("mapPublicSupplier", () => {
     assertNoSensitiveSupplierFields(dto as Record<string, unknown>);
   });
 
-  it("shows Verified badge only after GST certificate OCR", () => {
+  it("shows Verified badge after live GSTIN check or certificate OCR", () => {
     expect(mapPublicSupplier(sample as never).verified).toBe(true);
     expect(
       mapPublicSupplier({
@@ -69,10 +69,25 @@ describe("mapPublicSupplier", () => {
         gstLiveVerifiedAt: new Date(),
         gstCertificateOcrVerifiedAt: null,
       } as never).verified,
+    ).toBe(true);
+    expect(
+      mapPublicSupplier({
+        ...sample,
+        verified: true,
+        gstVerified: false,
+        gstLiveVerifiedAt: null,
+        gstCertificateOcrVerifiedAt: null,
+      } as never).verified,
     ).toBe(false);
     expect(
       hasGstApiVerifiedBadge({
         gstCertificateOcrVerifiedAt: new Date(),
+      }),
+    ).toBe(true);
+    expect(
+      hasGstApiVerifiedBadge({
+        gstVerified: true,
+        gstLiveVerifiedAt: new Date(),
       }),
     ).toBe(true);
   });

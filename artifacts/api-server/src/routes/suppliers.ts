@@ -156,9 +156,9 @@ router.get("/suppliers", async (req, res): Promise<void> => {
   };
   if (search) where.companyName = { contains: search, mode: "insensitive" };
   if (verified === true) {
-    Object.assign(where, GST_API_VERIFIED_WHERE);
+    where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), GST_API_VERIFIED_WHERE];
   } else if (verified === false) {
-    where.gstCertificateOcrVerifiedAt = null;
+    where.NOT = GST_API_VERIFIED_WHERE;
   }
 
   const [total, items] = await Promise.all([
@@ -966,8 +966,10 @@ router.post(
           }
           patch.gstin = gst.gstin;
           patch.pan = gst.pan;
-          // Do not grant public badge from GSTIN alone — certificate OCR does.
-          patch.gstVerified = existing.gstCertificateOcrVerifiedAt != null;
+          // Public badge follows a successful live GSTIN check or certificate OCR.
+          patch.gstVerified =
+            existing.gstCertificateOcrVerifiedAt != null ||
+            existing.gstLiveVerifiedAt != null;
 
           if (isGstLiveVerifyConfigured() && !existing.gstLiveVerifiedAt) {
             const live = await verifyGstinLive(gst.gstin);
@@ -1012,6 +1014,7 @@ router.post(
             patch.gstLiveStatus = live.record.status;
             patch.gstLiveVerifiedAt = new Date();
             patch.gstTradeName = live.record.tradeName;
+            patch.gstVerified = true;
             if (live.record.state && !existing.state) {
               patch.state = live.record.state;
             }
@@ -1181,12 +1184,14 @@ router.post(
         patch.gstVerified = false;
       }
 
-      // Public Verified badge is GST-certificate-OCR-only. Keep it if already earned.
+      // Public Verified badge follows live GSTIN check or certificate OCR. Keep it if already earned.
       const indiaSeller = isIndiaCountry(country);
       const gstBadgeAlready =
         indiaSeller &&
         (existing.gstCertificateOcrVerifiedAt != null ||
-          patch.gstCertificateOcrVerifiedAt != null);
+          patch.gstCertificateOcrVerifiedAt != null ||
+          existing.gstLiveVerifiedAt != null ||
+          patch.gstLiveVerifiedAt != null);
       if (gstBadgeAlready) {
         patch.gstVerified = true;
         patch.verified = true;
@@ -1242,9 +1247,9 @@ router.post(
         updated.verificationStatus === "pending"
           ? indiaSeller
             ? hasGstApiVerifiedBadge(updated)
-              ? "Profile submitted. Verified badge is live from your GST certificate OCR."
-              : "Seller account created. Add GSTIN + certificate OCR anytime to unlock the Verified badge."
-            : "Profile submitted. Company email verified. Verified badge is for GST-certificate-verified India sellers only."
+              ? "Profile submitted. Verified badge is live from your GST verification."
+              : "Seller account created. Add GSTIN live verify anytime to unlock the Verified badge."
+            : "Profile submitted. Company email verified. Verified badge is for GST-verified India sellers only."
           : undefined,
     });
   },
@@ -1346,8 +1351,9 @@ router.post(
         gstLiveStatus: live.record.status,
         gstLiveVerifiedAt: new Date(),
         gstTradeName: live.record.tradeName,
-        // Live GSTN check alone does NOT grant the public Verified badge —
-        // sellers must upload + OCR their GST certificate next.
+        gstVerified: true,
+        verified: true,
+        verifiedAt: existing.verifiedAt ?? new Date(),
         ...(live.record.state && !existing.state ? { state: live.record.state } : {}),
         ...(live.record.address && !existing.businessAddress
           ? { businessAddress: live.record.address }
@@ -1388,10 +1394,10 @@ router.post(
       },
       supplier: mapOwnerSupplier(updated),
       message: nameMatches
-        ? "GSTIN verified with GSTN. Upload your GST certificate for OCR to unlock the Verified badge."
+        ? "GSTIN verified with GSTN. Verified badge is now live."
         : `GSTIN verified. Legal name set from GST records to “${live.record.legalName}”${
             live.record.tradeName ? ` (trade: ${live.record.tradeName})` : ""
-          }. Next: scan certificate OCR for the Verified badge.`,
+          }. Verified badge is now live.`,
     });
   },
 );
@@ -1493,9 +1499,9 @@ router.post(
             gstCertificateOcrVerifiedAt: null,
             gstCertificateOcrGstin: null,
             gstCertificateOcrLegalName: null,
-            gstVerified: false,
-            verified: false,
-            verifiedAt: null,
+            gstVerified: existing.gstLiveVerifiedAt != null,
+            verified: existing.gstLiveVerifiedAt != null,
+            verifiedAt: existing.gstLiveVerifiedAt != null ? existing.verifiedAt : null,
           },
         });
         res.status(ocr.httpStatus && ocr.httpStatus >= 400 && ocr.httpStatus < 600
@@ -1518,9 +1524,9 @@ router.post(
             gstCertificateOcrGstin: ocr.fields.gstin,
             gstCertificateOcrLegalName: ocr.fields.legalName,
             gstCertificateOcrRaw: JSON.stringify(ocr.raw).slice(0, 8000),
-            gstVerified: false,
-            verified: false,
-            verifiedAt: null,
+            gstVerified: existing.gstLiveVerifiedAt != null,
+            verified: existing.gstLiveVerifiedAt != null,
+            verifiedAt: existing.gstLiveVerifiedAt != null ? existing.verifiedAt : null,
           },
         });
         res.status(400).json({
@@ -1549,9 +1555,9 @@ router.post(
             gstCertificateOcrGstin: ocr.fields.gstin,
             gstCertificateOcrLegalName: ocr.fields.legalName,
             gstCertificateOcrRaw: JSON.stringify(ocr.raw).slice(0, 8000),
-            gstVerified: false,
-            verified: false,
-            verifiedAt: null,
+            gstVerified: existing.gstLiveVerifiedAt != null,
+            verified: existing.gstLiveVerifiedAt != null,
+            verifiedAt: existing.gstLiveVerifiedAt != null ? existing.verifiedAt : null,
           },
         });
         res.status(400).json({
@@ -1575,7 +1581,7 @@ router.post(
           gstCertificateOcrGstin: ocr.fields.gstin,
           gstCertificateOcrLegalName: ocr.fields.legalName,
           gstCertificateOcrRaw: JSON.stringify(ocr.raw).slice(0, 8000),
-          // Public Verified badge unlocked only after certificate OCR passes.
+          // Public Verified badge stays on after live GSTIN check or certificate OCR.
           gstVerified: true,
           verified: true,
           verifiedAt: new Date(),
@@ -1824,7 +1830,7 @@ router.post(
       if (!hasGstApiVerifiedBadge(existing)) {
         res.status(400).json({
           error:
-            "Verified badge requires GST certificate OCR first. Ask the seller to upload and scan their GST certificate.",
+            "Verified badge requires a live GSTIN check or GST certificate OCR first.",
         });
         return;
       }
@@ -1853,8 +1859,8 @@ router.post(
       supplier: mapOwnerSupplier(updated),
       verified: hasGstApiVerifiedBadge(updated),
       message: india
-        ? "KYC approved. Verified badge remains based on GST certificate OCR."
-        : "KYC approved. Verified badge is for GST-certificate-verified India sellers only.",
+        ? "KYC approved. Verified badge remains based on live GSTIN check or GST certificate OCR."
+        : "KYC approved. Verified badge is for GST-verified India sellers only.",
     });
   },
 );

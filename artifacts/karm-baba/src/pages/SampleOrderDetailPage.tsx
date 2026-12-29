@@ -10,9 +10,12 @@ import {
   getSampleOrder,
   rejectSampleOrder,
   SAMPLE_STATUS_LABEL,
+  sampleSizeLabel,
   shipSampleOrder,
   type SampleOrder,
 } from "@/lib/sampleOrders";
+import { useGetProduct } from "@workspace/api-client-react";
+import { formatDays, sampleDays } from "@/lib/deliveryTimes";
 import { paySampleFreight } from "@/lib/sampleFreightPayment";
 
 export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
@@ -22,6 +25,7 @@ export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
   const { getToken } = useClerkAuth();
   const isSeller = user?.role === "seller" || user?.role === "admin";
   const [row, setRow] = useState<SampleOrder | null>(null);
+  const { data: product } = useGetProduct(row?.productId ?? 0, { query: { enabled: !!row?.productId } as never });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,6 +98,7 @@ export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
   }
 
   const st = SAMPLE_STATUS_LABEL[row.status] ?? SAMPLE_STATUS_LABEL.pending;
+  const sampleTime = product ? sampleDays(product, row.shipCountry) : null;
   const isBuyerOwner = user?.id === row.buyerId;
   const isSupplierOwner =
     isSeller && user?.supplierId != null && user.supplierId === row.supplierId;
@@ -116,7 +121,7 @@ export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
             </p>
             <h1 className="font-heading text-2xl font-bold">{row.productName}</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              {row.quantity} {row.unit} · {row.supplierName}
+              {sampleSizeLabel(row)} · {row.supplierName}
             </p>
           </div>
           <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${st.className}`}>
@@ -169,6 +174,9 @@ export function SampleOrderDetailPage({ params }: { params: { id: string } }) {
               {row.deliveryPromise && (
                 <p className="text-primary font-medium mt-1">{row.deliveryPromise}</p>
               )}
+              {sampleTime && row.status !== "delivered" ? (
+                <p className="text-muted-foreground mt-1">Average delivery time: {formatDays(sampleTime)}</p>
+              ) : null}
             </div>
           </div>
         )}

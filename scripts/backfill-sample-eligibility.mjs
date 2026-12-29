@@ -18,7 +18,7 @@ const ENABLE_SUPPLIER_NAMES = [
   "KARM BABA VENTURES PRIVATE LIMITED",
   "Shree Shyam Handloom",
   "Maharani",
-  "Prarthana",
+  "Kabir International",
 ];
 
 async function main() {
@@ -44,7 +44,7 @@ async function main() {
       n.includes("KARM BABA VENTURES") ||
       n.includes("SHREE SHYAM") ||
       n.includes("MAHARANI") ||
-      n.includes("PRARTHANA")
+      n.includes("KABIR INTERNATIONAL")
     ) {
       enableIds.add(s.id);
     }

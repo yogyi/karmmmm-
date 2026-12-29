@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Fuel, Gauge, Info, MapPin } from "lucide-react";
+import { CarEmiPanel } from "@/components/CarEmiPanel";
 import {
+  carVariantLabel,
   formatInrAmount,
   getCarOnRoadPrice,
   mileageLabel,
@@ -53,9 +55,15 @@ function PriceRow({
 
 export function CarOnRoadPriceCard({
   productName,
+  listPrice = 0,
+  onBook,
+  onVariantSelect,
   fallback = null,
 }: {
   productName: string;
+  listPrice?: number;
+  onBook?: () => void;
+  onVariantSelect?: (label: string) => void;
   fallback?: ReactNode;
 }) {
   const [price, setPrice] = useState<CarOnRoadPrice | null>(null);
@@ -86,6 +94,11 @@ export function CarOnRoadPriceCard({
   }, [productName]);
 
   const variant: CarPriceVariant | null = price?.variants[variantIndex] ?? null;
+  const selectedLabel = variant ? carVariantLabel(variant) : "";
+  useEffect(() => {
+    onVariantSelect?.(selectedLabel);
+  }, [onVariantSelect, selectedLabel]);
+
   const mileage = usableMileage(variant?.mileage) || usableMileage(price?.mileage);
   const fuel = variant?.fuel || price?.fuel || "";
   const efficiencyLabel = mileageLabel(mileage, fuel);
@@ -98,7 +111,27 @@ export function CarOnRoadPriceCard({
   if (status === "loading") {
     return <div className="h-72 rounded-2xl border border-border bg-muted/40 animate-pulse mb-5" />;
   }
-  if (status === "missing" || !price || !variant) return <>{fallback}</>;
+  if (status === "missing" || !price || !variant) {
+    return (
+      <>
+        {fallback}
+        {listPrice > 0 ? (
+          <div className="mb-5">
+            <CarEmiPanel
+              key={productName}
+              carName={productName.replace(/^New\s+/i, "")}
+              priceLabel="Ex-showroom price"
+              basis="Calculated on ex-showroom price"
+              variants={[{ name: productName, price: listPrice }]}
+              variantIndex={0}
+              onVariantChange={() => undefined}
+              onBook={onBook}
+            />
+          </div>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <div className="mb-5 space-y-3">
@@ -202,12 +235,26 @@ export function CarOnRoadPriceCard({
           <div className="text-lg font-black tabular-nums text-foreground">{formatInrAmount(variant.onRoad)}</div>
         </div>
 
-        {variant.emi > 0 ? (
-          <div className="mx-4 mb-4 rounded-xl bg-muted/70 px-3 py-2.5 text-sm">
-            EMI <span className="font-bold text-foreground">{formatInrAmount(variant.emi)}/month</span>
-          </div>
-        ) : null}
       </div>
+
+      <CarEmiPanel
+        key={productName}
+        carName={price.name}
+        priceLabel={`On-road price in ${price.city}`}
+        basis="Calculated on on-road price"
+        variants={price.variants.map((item) => ({
+          name: item.name,
+          fuel: item.fuel,
+          transmission: item.transmission,
+          price: item.onRoad,
+        }))}
+        variantIndex={variantIndex}
+        onVariantChange={(index) => {
+          setVariantIndex(index);
+          setOpenInfo(null);
+        }}
+        onBook={onBook}
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { PageHero } from "@/components/PageHero";
 import {
   listSampleOrders,
   SAMPLE_STATUS_LABEL,
+  sampleSizeLabel,
   type SampleOrder,
 } from "@/lib/sampleOrders";
 
@@ -114,7 +115,7 @@ export function SampleOrdersListPage() {
           <p className="text-sm text-muted-foreground mb-4">
             {isSeller
               ? "When buyers request samples on your eligible products, they will show up here."
-              : "Open an eligible product and tap Request sample to get started."}
+              : "Open an eligible product and request a sample or free swatch to get started."}
           </p>
           {!isSeller && (
             <button
@@ -143,7 +144,7 @@ export function SampleOrdersListPage() {
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {isSeller ? `Buyer: ${row.buyerName}` : `Supplier: ${row.supplierName}`}
                         {" · "}
-                        {row.quantity} {row.unit}
+                        {sampleSizeLabel(row)}
                       </p>
                       {row.freightLabel && (
                         <p className="text-xs text-muted-foreground mt-1">

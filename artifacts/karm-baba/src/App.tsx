@@ -37,6 +37,7 @@ import { SellerVerificationPage } from "@/pages/SellerVerificationPage";
 import { SellerLeadsPage } from "@/pages/SellerLeadsPage";
 import { SellerShopPlansPage } from "@/pages/SellerShopPlansPage";
 import { ShareProfilePage } from "@/pages/ShareProfilePage";
+import { DeliveryTimesPage } from "@/pages/DeliveryTimesPage";
 import { PrivacyPage, TermsPage, RefundPage } from "@/pages/LegalPages";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { DashboardPage } from "@/pages/DashboardPage";
@@ -105,6 +106,7 @@ function Router() {
       <Route path="/seller" component={() => <PageLayout><DashboardPage /></PageLayout>} />
       <Route path="/dashboard" component={() => <PageLayout><DashboardPage /></PageLayout>} />
       <Route path="/s/:slug" component={({ params }) => <PageLayout><ShareProfilePage params={params} /></PageLayout>} />
+      <Route path="/delivery-times" component={() => <PageLayout><DeliveryTimesPage /></PageLayout>} />
       <Route path="/privacy" component={() => <PageLayout><PrivacyPage /></PageLayout>} />
       <Route path="/terms" component={() => <PageLayout><TermsPage /></PageLayout>} />
       <Route path="/refund" component={() => <PageLayout><RefundPage /></PageLayout>} />

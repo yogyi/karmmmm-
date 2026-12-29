@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { CheckCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
-import { getCarOnRoadPrice } from "@/lib/carOnRoadPrices";
+import { OrderDeliveryNote } from "@/components/DeliveryTimes";
+import { carVariantLabel, getCarOnRoadPrice } from "@/lib/carOnRoadPrices";
 import {
   CAR_BOOKING_ADVANCE_LABEL,
   payCarBooking,
@@ -17,9 +18,11 @@ export type CarBookingTarget = {
 
 export function CarBookingDialog({
   product,
+  initialVariant = "",
   onClose,
 }: {
   product: CarBookingTarget;
+  initialVariant?: string;
   onClose: () => void;
 }) {
   const { user } = useAuth();
@@ -32,7 +35,7 @@ export function CarBookingDialog({
     buyerPhone: user?.buyerWhatsapp ?? "",
     buyerEmail: user?.email ?? "",
     city: "",
-    variant: "",
+    variant: initialVariant,
     note: "",
   });
 
@@ -41,9 +44,7 @@ export function CarBookingDialog({
     getCarOnRoadPrice(product.name)
       .then((record) => {
         if (!active || !record?.variants?.length) return;
-        const names = record.variants.map((variant) =>
-          [variant.name, variant.fuel, variant.transmission].filter(Boolean).join(" · "),
-        );
+        const names = record.variants.map(carVariantLabel);
         setVariants(names);
         setForm((current) => ({ ...current, variant: current.variant || names[0] || "" }));
       })
@@ -144,6 +145,7 @@ export function CarBookingDialog({
             </div>
 
             <form onSubmit={submit} className="space-y-3">
+              <OrderDeliveryNote product={{ name: product.name, categoryName: "Automotive" }} />
               <label className="block text-sm font-medium">
                 Full name
                 <input

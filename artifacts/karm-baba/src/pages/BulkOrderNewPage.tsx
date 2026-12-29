@@ -7,6 +7,9 @@ import { useAuth } from "@/context/AuthContext";
 import { PageHero } from "@/components/PageHero";
 import { needsBuyerKyc } from "@/lib/buyerKyc";
 import { createBulkOrder } from "@/lib/tradeOrders";
+import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
+import { OrderDeliveryNote } from "@/components/DeliveryTimes";
+import { isAutomotiveSearch } from "@/lib/tradeLabels";
 
 export function BulkOrderNewPage() {
   const [, navigate] = useLocation();
@@ -48,6 +51,7 @@ export function BulkOrderNewPage() {
 
   const product = lockedProduct;
   const minOrder = product?.minOrder ?? 1;
+  const fleet = product ? isAutomotiveProduct(product) : isAutomotiveSearch(search);
 
   useEffect(() => {
     if (product && !quantity) setQuantity(String(product.minOrder || 1));
@@ -69,12 +73,12 @@ export function BulkOrderNewPage() {
       return;
     }
     if (!product) {
-      setError("Select a product to place a bulk order.");
+      setError(fleet ? "Select a vehicle for this fleet enquiry." : "Select a product to place a bulk order.");
       return;
     }
     const qty = Math.floor(Number(quantity));
     if (!Number.isFinite(qty) || qty < minOrder) {
-      setError(`Quantity must be at least ${minOrder} ${product.unit}.`);
+      setError(fleet ? `Enter at least ${minOrder} vehicle${minOrder === 1 ? "" : "s"}.` : `Quantity must be at least ${minOrder} ${product.unit}.`);
       return;
     }
     setSubmitting(true);
@@ -96,7 +100,7 @@ export function BulkOrderNewPage() {
       });
       setCreatedId(created.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not place bulk order");
+      setError(err instanceof Error ? err.message : fleet ? "Could not send fleet enquiry" : "Could not place bulk order");
     } finally {
       setSubmitting(false);
     }
@@ -106,12 +110,14 @@ export function BulkOrderNewPage() {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
         <CheckCircle className="mx-auto text-primary mb-3" size={36} />
-        <h1 className="font-heading text-2xl font-bold mb-2">Bulk order submitted</h1>
+        <h1 className="font-heading text-2xl font-bold mb-2">{fleet ? "Fleet enquiry sent" : "Bulk order submitted"}</h1>
         <p className="text-sm text-muted-foreground mb-6">
-          The supplier will send a unit price and lead time. You can confirm the quote from your bulk orders.
+          {fleet
+            ? "The dealer will send a price per vehicle and delivery time. You can confirm the quote from your enquiry."
+            : "The supplier will send a unit price and lead time. You can confirm the quote from your bulk orders."}
         </p>
         <button type="button" className="kb-btn-primary px-5 py-2.5" onClick={() => navigate(`/bulk-orders/${createdId}`)}>
-          View bulk order
+          {fleet ? "View fleet enquiry" : "View bulk order"}
         </button>
       </div>
     );
@@ -121,17 +127,25 @@ export function BulkOrderNewPage() {
     <div className="max-w-5xl mx-auto px-4 py-8">
       <PageHero
         compact
-        eyebrow="All categories"
-        title="Place a bulk order"
-        description="Order at or above the listing MOQ. The supplier quotes a unit price and lead time, then you confirm."
+        eyebrow={fleet ? "Automotive" : "All categories"}
+        title={fleet ? "Send a fleet enquiry" : "Place a bulk order"}
+        description={
+          fleet
+            ? "Buying cars for your company, taxi or rental fleet? The dealer quotes a price per vehicle and delivery time, then you confirm."
+            : "Order at or above the listing MOQ. The supplier quotes a unit price and lead time, then you confirm."
+        }
       />
 
       <div className="grid md:grid-cols-3 gap-3 mb-6">
-        {[
+        {(fleet ? [
+          { step: "1", title: "Share your requirement", body: "Tell us the car, number of vehicles and delivery city." },
+          { step: "2", title: "Dealer quotes", body: "You receive a price per vehicle, total and delivery time." },
+          { step: "3", title: "Confirm and take delivery", body: "Accept the quote. The dealer arranges delivery." },
+        ] : [
           { step: "1", title: "Submit quantity", body: "Choose any in-stock product and the delivery city." },
           { step: "2", title: "Supplier quotes", body: "You receive a unit price, total and lead time." },
           { step: "3", title: "Confirm and fulfill", body: "Accept the quote. The supplier marks the order fulfilled." },
-        ].map((item) => (
+        ]).map((item) => (
           <div key={item.step} className="kb-card p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-primary mb-1">Step {item.step}</p>
             <p className="font-semibold text-secondary">{item.title}</p>
@@ -142,12 +156,13 @@ export function BulkOrderNewPage() {
 
       <form onSubmit={onSubmit} className="kb-card p-5 sm:p-6 space-y-5">
         <div>
-          <label className="text-sm font-semibold text-secondary">Product</label>
+          <label className="text-sm font-semibold text-secondary">{fleet ? "Vehicle" : "Product"}</label>
           {productIdParam > 0 && product ? (
             <div className="mt-2 rounded-xl border border-border bg-muted/30 p-3">
               <p className="font-semibold">{product.name}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {product.supplierName} · MOQ {product.minOrder} {product.unit} · {product.categoryName}
+                {product.supplierName}
+                {fleet ? "" : ` · MOQ ${product.minOrder} ${product.unit}`} · {product.categoryName}
               </p>
             </div>
           ) : (
@@ -156,7 +171,7 @@ export function BulkOrderNewPage() {
                 className="kb-field"
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Search products across all categories"
+                placeholder={fleet ? "Search cars" : "Search products across all categories"}
               />
               <div className="max-h-56 overflow-auto rounded-xl border border-border divide-y">
                 {products.length === 0 ? (
@@ -171,7 +186,8 @@ export function BulkOrderNewPage() {
                     >
                       <span className="font-medium">{item.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {item.supplierName} · MOQ {item.minOrder} {item.unit}
+                        {item.supplierName}
+                        {isAutomotiveProduct(item) ? "" : ` · MOQ ${item.minOrder} ${item.unit}`}
                       </span>
                     </button>
                   ))
@@ -181,13 +197,15 @@ export function BulkOrderNewPage() {
           )}
         </div>
 
+        {product ? <OrderDeliveryNote product={product} /> : null}
+
         <div className="grid sm:grid-cols-2 gap-4">
           <label className="text-sm font-semibold text-secondary">
-            Quantity {product ? `(${product.unit})` : ""}
+            {fleet ? "Number of vehicles" : `Quantity ${product ? `(${product.unit})` : ""}`}
             <input className="kb-field mt-1.5" type="number" min={minOrder} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
           </label>
           <label className="text-sm font-semibold text-secondary">
-            Target price per unit (optional)
+            {fleet ? "Target price per vehicle (optional)" : "Target price per unit (optional)"}
             <input className="kb-field mt-1.5" type="number" min={0} step="0.01" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value)} />
           </label>
           <label className="text-sm font-semibold text-secondary">
@@ -213,8 +231,8 @@ export function BulkOrderNewPage() {
         </div>
 
         <label className="block text-sm font-semibold text-secondary">
-          Packaging or grade notes
-          <textarea className="kb-field mt-1.5 min-h-20" value={packagingNote} onChange={(e) => setPackagingNote(e.target.value)} />
+          {fleet ? "Variant, colour and fuel preference" : "Packaging or grade notes"}
+          <textarea className="kb-field mt-1.5 min-h-20" placeholder={fleet ? "For example: 3 white ZXi petrol and 2 silver VXi CNG" : undefined} value={packagingNote} onChange={(e) => setPackagingNote(e.target.value)} />
         </label>
         <label className="block text-sm font-semibold text-secondary">
           Additional notes
@@ -225,7 +243,7 @@ export function BulkOrderNewPage() {
 
         <button type="submit" disabled={submitting} className="kb-btn-primary w-full sm:w-auto px-6 py-3 inline-flex items-center justify-center gap-2 disabled:opacity-60">
           <Boxes size={16} />
-          {submitting ? "Submitting…" : "Submit bulk order"}
+          {submitting ? "Submitting…" : fleet ? "Send fleet enquiry" : "Submit bulk order"}
         </button>
       </form>
     </div>

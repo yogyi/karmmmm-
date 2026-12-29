@@ -115,7 +115,7 @@ router.get("/bulk-orders", requireClerkAuth, async (req, res): Promise<void> => 
 router.get("/bulk-orders/:id", requireClerkAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (!Number.isFinite(id)) {
-    res.status(400).json({ error: "Invalid bulk order id" });
+    res.status(400).json({ error: "Invalid request id" });
     return;
   }
   const dbUser = await getAuthenticatedDbUser(req);
@@ -125,7 +125,7 @@ router.get("/bulk-orders/:id", requireClerkAuth, async (req, res): Promise<void>
   }
   const row = await prisma.bulkOrder.findUnique({ where: { id } });
   if (!row) {
-    res.status(404).json({ error: "Bulk order not found" });
+    res.status(404).json({ error: "Request not found" });
     return;
   }
   if (!canView(dbUser, row)) {
@@ -143,7 +143,7 @@ router.post("/bulk-orders", requireClerkAuth, async (req, res): Promise<void> =>
   }
   if (dbUser.role === "seller") {
     res.status(403).json({
-      error: "Switch to buyer mode to place a bulk order. Seller mode is for quoting incoming orders.",
+      error: "Switch to buyer mode to send this request. Seller mode is for quoting incoming requests.",
     });
     return;
   }
@@ -159,11 +159,11 @@ router.post("/bulk-orders", requireClerkAuth, async (req, res): Promise<void> =>
   const productId = parsePositiveInt(body.productId);
   const quantity = parsePositiveInt(body.quantity);
   if (!productId) {
-    res.status(400).json({ error: "Choose a product for this bulk order" });
+    res.status(400).json({ error: "Choose a product for this request" });
     return;
   }
   if (!quantity || quantity > 1_000_000) {
-    res.status(400).json({ error: "Enter a valid bulk quantity" });
+    res.status(400).json({ error: "Enter a valid quantity" });
     return;
   }
 
@@ -212,12 +212,12 @@ router.post("/bulk-orders", requireClerkAuth, async (req, res): Promise<void> =>
   }
   if (quantity < product.minOrder) {
     res.status(400).json({
-      error: `Bulk quantity must be at least ${product.minOrder} ${product.unit}`,
+      error: `Quantity must be at least ${product.minOrder} ${product.unit}`,
     });
     return;
   }
   if (parseLinkedSupplierId(dbUser) === product.supplierId) {
-    res.status(400).json({ error: "You cannot place a bulk order on your own shop" });
+    res.status(400).json({ error: "You cannot send a request to your own shop" });
     return;
   }
 
@@ -262,7 +262,7 @@ async function loadOwnedBulk(
 } | null> {
   const id = parseId(req.params.id);
   if (!Number.isFinite(id)) {
-    res.status(400).json({ error: "Invalid bulk order id" });
+    res.status(400).json({ error: "Invalid request id" });
     return null;
   }
   const dbUser = await getAuthenticatedDbUser(req as never);
@@ -272,7 +272,7 @@ async function loadOwnedBulk(
   }
   const row = await prisma.bulkOrder.findUnique({ where: { id } });
   if (!row) {
-    res.status(404).json({ error: "Bulk order not found" });
+    res.status(404).json({ error: "Request not found" });
     return null;
   }
   return { dbUser, row };
@@ -287,7 +287,7 @@ router.post("/bulk-orders/:id/quote", requireClerkAuth, async (req, res): Promis
     return;
   }
   if (!canSellerQuoteBulk(row.status)) {
-    res.status(400).json({ error: "This bulk order is not waiting for a quote" });
+    res.status(400).json({ error: "This request is not waiting for a quote" });
     return;
   }
 
@@ -327,7 +327,7 @@ router.post("/bulk-orders/:id/confirm", requireClerkAuth, async (req, res): Prom
     return;
   }
   if (!canBuyerConfirmBulk(row.status)) {
-    res.status(400).json({ error: "This bulk order has no quote to confirm" });
+    res.status(400).json({ error: "This request has no quote to confirm" });
     return;
   }
   const updated = await prisma.bulkOrder.update({
@@ -346,7 +346,7 @@ router.post("/bulk-orders/:id/decline", requireClerkAuth, async (req, res): Prom
     return;
   }
   if (!canSellerDeclineBulk(row.status)) {
-    res.status(400).json({ error: "This bulk order can no longer be declined" });
+    res.status(400).json({ error: "This request can no longer be declined" });
     return;
   }
   const message =
@@ -370,7 +370,7 @@ router.post("/bulk-orders/:id/cancel", requireClerkAuth, async (req, res): Promi
     return;
   }
   if (!canBuyerCancelBulk(row.status)) {
-    res.status(400).json({ error: "This bulk order can no longer be cancelled" });
+    res.status(400).json({ error: "This request can no longer be cancelled" });
     return;
   }
   const updated = await prisma.bulkOrder.update({

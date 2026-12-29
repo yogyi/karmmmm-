@@ -1,3 +1,5 @@
+import { calculateCarEmi } from "./carEmi";
+
 export type CarPriceVariant = {
   name: string;
   fuel: string;
@@ -50,6 +52,10 @@ export function formatInrAmount(amount: number) {
   return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
+export function carVariantLabel(variant: Pick<CarPriceVariant, "name" | "fuel" | "transmission">) {
+  return [variant.name, variant.fuel, variant.transmission].filter(Boolean).join(" · ");
+}
+
 export function usableMileage(value?: string | null) {
   const text = (value || "").trim();
   if (!text || /undefined/i.test(text)) return "";
@@ -79,6 +85,7 @@ function cleanPrice(record: CarOnRoadPrice): CarOnRoadPrice {
       mileage: usableMileage(variant.mileage),
       optional: published.optional,
       onRoad: published.onRoad,
+      emi: calculateCarEmi({ price: published.onRoad }).emi,
     };
   });
   const onRoadValues = variants.map((variant) => variant.onRoad);

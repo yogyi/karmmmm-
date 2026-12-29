@@ -13,6 +13,9 @@ import { ProductImage, resolveProductImageUrl } from "@/components/ProductImage"
 import { CarListingPrice, CarOnRoadPriceCard } from "@/components/CarOnRoadPrice";
 import { CarBookingDialog } from "@/components/CarBookingDialog";
 import { isAutomotiveProduct } from "@/lib/carOnRoadPrices";
+import { ProductDeliveryTimes } from "@/components/DeliveryTimes";
+import { formatDays, sampleDays } from "@/lib/deliveryTimes";
+import { AUTOMOTIVE_PARAM, bulkLabel, visitLabel } from "@/lib/tradeLabels";
 import { invalidateRfqQueries } from "@/lib/rfqQueries";
 import { formatInr, formatUsd, splitMarketBlock } from "@/lib/marketPrices";
 import { formatPriceRange } from "@/lib/utils";
@@ -147,6 +150,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   const [rfqSuccess, setRfqSuccess] = useState(false);
   const [rfqError, setRfqError] = useState("");
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [carVariant, setCarVariant] = useState("");
   const [sampleOpen, setSampleOpen] = useState(false);
   const [sampleSuccess, setSampleSuccess] = useState(false);
   const [sampleError, setSampleError] = useState("");
@@ -170,9 +174,10 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
 
   const createRfq = useCreateRfq();
   const createReview = useCreateReview();
-  const sampleEligible = Boolean(
-    (product as { sampleEligible?: boolean } | undefined)?.sampleEligible,
-  );
+  const sampleKind = product?.sampleKind ?? "none";
+  const sampleEligible = sampleKind !== "none";
+  const isSwatch = sampleKind === "swatch";
+  const sampleCta = isSwatch ? "Request free swatch" : "Request sample";
   const isOwnListing =
     isSeller &&
     product != null &&
@@ -214,6 +219,32 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       previouslyFocused?.focus?.();
     };
   }, [rfqOpen]);
+
+  const sampleTime = product ? sampleDays(product, sampleForm.shipCountry) : null;
+
+  function requestQuickerDelivery() {
+    if (!product) return;
+    if (!user || user.id <= 0) {
+      navigate(`/login?mode=buyer&redirect=${encodeURIComponent(`/products/${product.id}`)}`);
+      return;
+    }
+    setRfqForm((form) => ({
+      ...form,
+      quantity: form.quantity || "1",
+      unit: product.unit,
+      description: [
+        "Quicker delivery request",
+        `First choice: ${product.name}${carVariant ? `, ${carVariant}` : ""}`,
+        "Preferred colour: ",
+        "Other variants or colours accepted: ",
+        "Delivery city: ",
+        "Can collect from another city (yes/no): ",
+        "Latest date needed: ",
+        "Phone number: ",
+      ].join("\n"),
+    }));
+    setRfqOpen(true);
+  }
 
   async function handleRfqSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -262,7 +293,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     if (!sampleOpen) return;
     let cancelled = false;
-    const qty = clampSampleGrams(Number(sampleForm.quantity));
+    const qty = isSwatch ? 1 : clampSampleGrams(Number(sampleForm.quantity));
     void (async () => {
       try {
         const token = await getToken();
@@ -284,6 +315,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
     };
   }, [
     sampleOpen,
+    isSwatch,
     sampleForm.quantity,
     sampleForm.shipCountry,
     sampleForm.shipState,
@@ -317,7 +349,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       return;
     }
     const grams = clampSampleGrams(Number(quantity));
-    if (Number(quantity) < SAMPLE_GRAM_MIN || Number(quantity) > SAMPLE_GRAM_MAX) {
+    if (!isSwatch && (Number(quantity) < SAMPLE_GRAM_MIN || Number(quantity) > SAMPLE_GRAM_MAX)) {
       setSampleError(`Sample size must be ${SAMPLE_GRAM_MIN}–${SAMPLE_GRAM_MAX} grams.`);
       return;
     }
@@ -332,7 +364,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       if (!token) throw new Error("Please sign in to request a sample.");
       const created = await createSampleOrder(token, {
         productId: product.id,
-        quantity: grams,
+        ...(isSwatch ? {} : { quantity: grams }),
         note: note || undefined,
         buyerName: user.name,
         shipName,
@@ -510,6 +542,9 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
           {isAutomotiveProduct(product) ? (
             <CarOnRoadPriceCard
               productName={product.name}
+              listPrice={Number(product.minPrice) || 0}
+              onVariantSelect={setCarVariant}
+              onBook={!isSeller && product.inStock !== false ? () => setBookingOpen(true) : undefined}
               fallback={
                 <div className="bg-gradient-to-br from-accent to-orange-50 rounded-2xl p-4 sm:p-5 mb-5 border border-orange-100">
                   <div className="font-heading text-3xl sm:text-4xl font-black text-primary">{formatPriceRange(product.minPrice, product.maxPrice)}</div>
@@ -571,6 +606,12 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
             </div>
           </div>
           )}
+
+          <ProductDeliveryTimes
+            product={product}
+            samples={sampleEligible}
+            onQuickerDelivery={isSeller ? undefined : requestQuickerDelivery}
+          />
 
           {productCopy && cleanProductCopy(productCopy) && (
             <p className="text-muted-foreground text-sm leading-relaxed mb-4 whitespace-pre-line">
@@ -644,7 +685,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-5">
             {[
               { icon: <Shield size={14} />, label: "Verified" },
-              { icon: <Truck size={14} />, label: "Fast Ship" },
+              { icon: <Truck size={14} />, label: isAutomotiveProduct(product) ? "Dealer Delivery" : "Fast Ship" },
               { icon: <Clock size={14} />, label: "24h Reply" },
             ].map(item => (
               <div key={item.label} className="flex flex-col sm:flex-row items-center gap-1 sm:gap-1.5 bg-muted rounded-xl p-2 sm:p-2.5 text-[10px] sm:text-xs font-medium text-muted-foreground text-center sm:text-left">
@@ -712,21 +753,23 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate(`/bulk-orders/new?productId=${product.id}`)}
+                  onClick={() => navigate(`/bulk-orders/new?productId=${product.id}${isAutomotiveProduct(product) ? `&${AUTOMOTIVE_PARAM}` : ""}`)}
                   className="border border-secondary/20 bg-white hover:bg-muted text-secondary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Boxes size={16} className="shrink-0" />
-                  Bulk order
+                  {bulkLabel(isAutomotiveProduct(product))}
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    navigate(`/factory-visits/new?supplierId=${product.supplierId}&productId=${product.id}`)
+                    navigate(
+                      `/factory-visits/new?supplierId=${product.supplierId}&productId=${product.id}${isAutomotiveProduct(product) ? `&${AUTOMOTIVE_PARAM}` : ""}`,
+                    )
                   }
                   className="border border-secondary/20 bg-white hover:bg-muted text-secondary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Building2 size={16} className="shrink-0" />
-                  Factory visit
+                  {visitLabel(isAutomotiveProduct(product))}
                 </button>
               </div>
               {sampleEligible && (
@@ -747,7 +790,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   className="w-full border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-colors"
                 >
                   <Package size={16} className="shrink-0" />
-                  Request sample
+                  {sampleCta}
                 </button>
               )}
             </div>
@@ -914,6 +957,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       {bookingOpen && product ? (
         <CarBookingDialog
           product={{ id: product.id, name: product.name, supplierName: product.supplierName }}
+          initialVariant={carVariant}
           onClose={() => setBookingOpen(false)}
         />
       ) : null}
@@ -998,7 +1042,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Requirements & Specifications</label>
-                    <textarea value={rfqForm.description} onChange={e => setRfqForm(f => ({ ...f, description: e.target.value }))} className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all resize-none" rows={3} placeholder="Describe color, size, quality, delivery timeline..." />
+                    <textarea value={rfqForm.description} onChange={e => setRfqForm(f => ({ ...f, description: e.target.value }))} className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all resize-none" rows={rfqForm.description.includes("\n") ? 8 : 3} placeholder="Describe color, size, quality, delivery timeline..." />
                   </div>
                   {rfqError && (
                     <div className="flex items-center gap-2 text-destructive text-sm bg-red-50 p-3 rounded-xl border border-red-200">
@@ -1019,7 +1063,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
       )}
 
       {/* Sample request modal */}
-      {sampleOpen && (
+      {sampleOpen && sampleEligible && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
           role="presentation"
@@ -1044,7 +1088,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   <CheckCircle size={36} className="text-green-500" />
                 </div>
                 <h3 id="sample-dialog-title" className="font-heading text-xl font-bold mb-2">
-                  Sample requested
+                  {isSwatch ? "Swatch requested" : "Sample requested"}
                 </h3>
                 <p className="text-muted-foreground text-sm mb-3 max-w-xs mx-auto">
                   Freight paid{samplePaid?.freightLabel ? ` · ${samplePaid.freightLabel}` : ""}.
@@ -1055,7 +1099,8 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   </p>
                 )}
                 <p className="text-sm text-primary font-medium mb-6 max-w-xs mx-auto">
-                  Karm Baba Ventures Pvt Ltd will deliver ASAP
+                  Karm Baba Ventures Pvt Ltd will deliver your {isSwatch ? "swatch" : "sample"}.{" "}
+                  {sampleTime ? `Average delivery time: ${formatDays(sampleTime)}.` : "We'll confirm the delivery time."}
                 </p>
                 <div className="flex gap-3">
                   <button
@@ -1082,10 +1127,12 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                 <div className="flex items-center justify-between mb-5">
                   <div>
                     <h3 id="sample-dialog-title" className="font-heading text-lg font-bold">
-                      Request sample
+                      {sampleCta}
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Samples are free ({SAMPLE_GRAM_MIN}–{SAMPLE_GRAM_MAX} grams). Freight is charged by delivery zone.
+                      {isSwatch
+                        ? "Fabric swatches are free. Freight is charged by delivery zone."
+                        : `Samples are free (${SAMPLE_GRAM_MIN}–${SAMPLE_GRAM_MAX} grams). Freight is charged by delivery zone.`}
                     </p>
                   </div>
                   <button
@@ -1103,26 +1150,28 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                   <div className="text-xs text-muted-foreground mt-0.5">{product.supplierName}</div>
                 </div>
                 <form onSubmit={handleSampleSubmit} className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                      Sample size ({SAMPLE_GRAM_MIN}–{SAMPLE_GRAM_MAX} grams)
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min={SAMPLE_GRAM_MIN}
-                        max={SAMPLE_GRAM_MAX}
-                        step={1}
-                        value={sampleForm.quantity}
-                        onChange={(e) =>
-                          setSampleForm((f) => ({ ...f, quantity: e.target.value }))
-                        }
-                        className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
-                        required
-                      />
-                      <span className="text-sm font-semibold text-muted-foreground shrink-0">grams</span>
+                  {!isSwatch && (
+                    <div>
+                      <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                        Sample size ({SAMPLE_GRAM_MIN}–{SAMPLE_GRAM_MAX} grams)
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={SAMPLE_GRAM_MIN}
+                          max={SAMPLE_GRAM_MAX}
+                          step={1}
+                          value={sampleForm.quantity}
+                          onChange={(e) =>
+                            setSampleForm((f) => ({ ...f, quantity: e.target.value }))
+                          }
+                          className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary"
+                          required
+                        />
+                        <span className="text-sm font-semibold text-muted-foreground shrink-0">grams</span>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                       Ship-to name *
@@ -1257,8 +1306,11 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                         ? `${sampleQuote.zone === "domestic" ? "Domestic" : "International"} · ${sampleQuote.zoneLabel}${sampleQuote.basis === "average" ? " (average rate)" : ""}`
                         : "Enter country and pincode to see delivery charges."}
                     </p>
+                    <p className="mt-2 font-semibold text-secondary">
+                      Average delivery time: {sampleTime ? formatDays(sampleTime) : "confirmed after your order"}
+                    </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Pay freight with Razorpay. After payment, tracking is issued and Karm Baba Ventures Pvt Ltd will deliver ASAP.
+                      Pay freight with Razorpay. After payment, tracking is issued and Karm Baba Ventures Pvt Ltd delivers your {isSwatch ? "swatch" : "sample"}.
                     </p>
                   </div>
                   <div>
@@ -1272,7 +1324,7 @@ export function ProductDetailPage({ params }: { params: { id: string } }) {
                       }
                       className="w-full border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-primary resize-none"
                       rows={2}
-                      placeholder="Preferred size, pack, etc."
+                      placeholder={isSwatch ? "Preferred colour or design" : "Preferred size, pack, etc."}
                     />
                   </div>
                   {sampleError && (

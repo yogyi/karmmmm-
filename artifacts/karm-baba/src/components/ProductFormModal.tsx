@@ -452,7 +452,7 @@ export function ProductFormModal({
                   className="h-4 w-4 accent-primary"
                 />
                 <span className="text-sm font-semibold text-secondary">Samples available</span>
-                <span className="ml-auto text-xs text-muted-foreground">Buyers can request</span>
+                <span className="ml-auto text-right text-xs text-muted-foreground">Comforters: no samples. Mink blankets and carpets: always a free swatch.</span>
               </label>
             </section>
 

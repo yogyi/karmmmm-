@@ -27,6 +27,7 @@ describe("bulk order workflow", () => {
 describe("factory visit form helpers", () => {
   it("accepts known visit purposes", () => {
     expect(isFactoryVisitPurpose("plant_inspection")).toBe(true);
+    expect(isFactoryVisitPurpose("test_drive")).toBe(true);
     expect(isFactoryVisitPurpose("tour")).toBe(false);
   });
 

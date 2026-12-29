@@ -25,6 +25,12 @@ export const FACTORY_VISIT_PURPOSES = [
   "bulk_negotiation",
   "production_capacity",
   "plant_inspection",
+  // Dealer visits (automotive)
+  "vehicle_inspection",
+  "test_drive",
+  "fleet_discussion",
+  "price_negotiation",
+  "finance_paperwork",
 ] as const;
 
 export type FactoryVisitPurpose = (typeof FACTORY_VISIT_PURPOSES)[number];

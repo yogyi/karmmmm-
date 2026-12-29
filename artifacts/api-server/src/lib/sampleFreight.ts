@@ -1,7 +1,7 @@
 /** Sample freight quotes from the 19 Dec 2026 Karm Baba rice sample rate card. */
 
 export const KBV_DELIVERY_NAME = "Karm Baba Ventures Pvt. Ltd.";
-export const KBV_DELIVERY_PROMISE = "Karm Baba Ventures Pvt Ltd will deliver ASAP";
+export const KBV_DELIVERY_PROMISE = "Delivery by Karm Baba Ventures Pvt Ltd";
 
 /** Rest-of-India 250 g rate, used when the domestic destination is incomplete. */
 export const DOMESTIC_AVG_PAISE = 18900;

@@ -96,14 +96,6 @@ export const VISIT_STATUS_LABEL: Record<string, { label: string; className: stri
   cancelled: { label: "Cancelled", className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
-export const VISIT_PURPOSE_LABEL: Record<string, string> = {
-  quality_audit: "Quality audit",
-  sample_review: "Sample review",
-  bulk_negotiation: "Bulk negotiation",
-  production_capacity: "Production capacity",
-  plant_inspection: "Plant inspection",
-};
-
 export function formatDateLabel(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);

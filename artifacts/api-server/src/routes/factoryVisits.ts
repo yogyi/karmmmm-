@@ -105,7 +105,7 @@ router.get("/factory-visits", requireClerkAuth, async (req, res): Promise<void> 
 router.get("/factory-visits/:id", requireClerkAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (!Number.isFinite(id)) {
-    res.status(400).json({ error: "Invalid factory visit id" });
+    res.status(400).json({ error: "Invalid visit id" });
     return;
   }
   const dbUser = await getAuthenticatedDbUser(req);
@@ -115,7 +115,7 @@ router.get("/factory-visits/:id", requireClerkAuth, async (req, res): Promise<vo
   }
   const row = await prisma.factoryVisit.findUnique({ where: { id } });
   if (!row) {
-    res.status(404).json({ error: "Factory visit not found" });
+    res.status(404).json({ error: "Visit not found" });
     return;
   }
   if (!canView(dbUser, row)) {
@@ -133,7 +133,7 @@ router.post("/factory-visits", requireClerkAuth, async (req, res): Promise<void>
   }
   if (dbUser.role === "seller") {
     res.status(403).json({
-      error: "Switch to buyer mode to request a factory visit. Seller mode is for confirming visits.",
+      error: "Switch to buyer mode to request a visit. Seller mode is for confirming visits.",
     });
     return;
   }
@@ -161,7 +161,7 @@ router.post("/factory-visits", requireClerkAuth, async (req, res): Promise<void>
   const alternateDate = alternateRaw ? parseDateOnly(alternateRaw) : null;
 
   if (!supplierId) {
-    res.status(400).json({ error: "Choose a supplier for this factory visit" });
+    res.status(400).json({ error: "Choose a supplier for this visit" });
     return;
   }
   if (body.productId != null && body.productId !== "" && !productId) {
@@ -193,7 +193,7 @@ router.post("/factory-visits", requireClerkAuth, async (req, res): Promise<void>
     return;
   }
   if (parseLinkedSupplierId(dbUser) === supplierId) {
-    res.status(400).json({ error: "You cannot request a visit to your own factory" });
+    res.status(400).json({ error: "You cannot request a visit to your own business" });
     return;
   }
 
@@ -256,7 +256,7 @@ async function loadVisit(
 } | null> {
   const id = parseId(req.params.id);
   if (!Number.isFinite(id)) {
-    res.status(400).json({ error: "Invalid factory visit id" });
+    res.status(400).json({ error: "Invalid visit id" });
     return null;
   }
   const dbUser = await getAuthenticatedDbUser(req as never);
@@ -266,7 +266,7 @@ async function loadVisit(
   }
   const row = await prisma.factoryVisit.findUnique({ where: { id } });
   if (!row) {
-    res.status(404).json({ error: "Factory visit not found" });
+    res.status(404).json({ error: "Visit not found" });
     return null;
   }
   return { dbUser, row };

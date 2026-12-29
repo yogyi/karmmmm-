@@ -23,19 +23,48 @@ const DRAFT_GST_CLEAR = {
  *
  * Runs in a transaction so concurrent reclaim/verify races are serialized.
  */
+function companyKey(value?: string | null): string {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/\b(private|limited|pvt|ltd|llp|inc|co|company)\b/g, " ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sameLegalCompany(
+  a: { companyName: string; legalName?: string | null; gstTradeName?: string | null },
+  b: { companyName: string; legalName?: string | null; gstTradeName?: string | null },
+): boolean {
+  const left = [a.companyName, a.legalName, a.gstTradeName].map(companyKey).filter(Boolean);
+  const right = [b.companyName, b.legalName, b.gstTradeName].map(companyKey).filter(Boolean);
+  return left.some((name) => right.includes(name));
+}
+
 export async function ensureGstinAvailableForSupplier(
   gstin: string,
   supplierId: number,
 ): Promise<{ ok: true } | { ok: false; companyName: string }> {
   return prisma.$transaction(async (tx) => {
-    const clash = await tx.supplier.findFirst({
+    const clashes = await tx.supplier.findMany({
       where: { gstin, NOT: { id: supplierId } },
       select: {
         id: true,
         companyName: true,
+        legalName: true,
+        gstTradeName: true,
         verificationStatus: true,
       },
     });
+    if (clashes.length === 0) return { ok: true };
+
+    const claimant = await tx.supplier.findUnique({
+      where: { id: supplierId },
+      select: { companyName: true, legalName: true, gstTradeName: true },
+    });
+    const clash = clashes.find(
+      (row) => !(claimant && sameLegalCompany(claimant, row)),
+    );
     if (!clash) return { ok: true };
 
     if (clash.verificationStatus === "draft") {

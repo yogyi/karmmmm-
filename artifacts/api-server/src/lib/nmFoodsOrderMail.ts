@@ -4,6 +4,8 @@ import { sendMail } from "./mail";
 
 export const NM_FOODS_ORDER_EMAIL = "nmfoods.exports@gmail.com";
 export const NM_FOODS_SUPPLIER_ID = 627;
+/** Formerly NM Foodimpex. Matched by id so its order emails survive name and slug changes. */
+export const RAAG_OVERSEAS_SUPPLIER_ID = 630;
 
 type OrderKind = "sample" | "rfq" | "inquiry";
 
@@ -21,12 +23,12 @@ export type NmFoodsOrderMailInput = {
   referenceId?: string | number | null;
 };
 
-function isNmFoodsSupplier(input: {
+export function isNmFoodsSupplier(input: {
   id?: number | null;
   companyName?: string | null;
   slug?: string | null;
 }): boolean {
-  if (input.id === NM_FOODS_SUPPLIER_ID) return true;
+  if (input.id === NM_FOODS_SUPPLIER_ID || input.id === RAAG_OVERSEAS_SUPPLIER_ID) return true;
   const name = (input.companyName ?? "").toLowerCase();
   const slug = (input.slug ?? "").toLowerCase();
   return (

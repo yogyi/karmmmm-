@@ -643,7 +643,8 @@ model FactoryVisit {
   scheduledAt   DateTime? @map("scheduled_at")
   visitorCount  Int       @map("visitor_count")
   visitorNames  String    @map("visitor_names")
-  /// quality_audit | sample_review | bulk_negotiation | production_capacity | plant_inspection
+  /// Factory: quality_audit | sample_review | bulk_negotiation | production_capacity | plant_inspection
+  /// Dealer (automotive): vehicle_inspection | test_drive | fleet_discussion | price_negotiation | finance_paperwork
   purpose       String
   note          String?
   sellerMessage String?   @map("seller_message")

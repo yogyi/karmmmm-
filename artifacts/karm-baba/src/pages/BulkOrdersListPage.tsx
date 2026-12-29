@@ -5,6 +5,7 @@ import { Boxes, RefreshCw } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { PageHero } from "@/components/PageHero";
 import { BULK_STATUS_LABEL, listBulkOrders, type BulkOrder } from "@/lib/tradeOrders";
+import { bulkLabel, isFleetEnquiry, quantityLabel } from "@/lib/tradeLabels";
 
 export function BulkOrdersListPage() {
   const [, navigate] = useLocation();
@@ -58,12 +59,22 @@ export function BulkOrdersListPage() {
     );
   }
 
+  const fleetOnly = items.length > 0 && items.every(isFleetEnquiry);
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       <PageHero
-        title={isSeller ? "Bulk order inbox" : "My bulk orders"}
+        title={
+          fleetOnly
+            ? isSeller ? "Fleet enquiry inbox" : "My fleet enquiries"
+            : isSeller ? "Bulk order inbox" : "My bulk orders"
+        }
         description={
-          isSeller
+          fleetOnly
+            ? isSeller
+              ? "Quote a price per vehicle and delivery time for fleet buyers."
+              : "Track your fleet enquiries, from quote through delivery."
+            : isSeller
             ? "Quote unit price and lead time for bulk requests across your catalog."
             : "Track bulk orders for every category, from quote through fulfillment."
         }
@@ -82,7 +93,7 @@ export function BulkOrdersListPage() {
 
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-muted-foreground">
-          {items.length} order{items.length === 1 ? "" : "s"}
+          {items.length} request{items.length === 1 ? "" : "s"}
         </p>
         <button
           type="button"
@@ -140,11 +151,12 @@ export function BulkOrdersListPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-primary">{bulkLabel(isFleetEnquiry(row))}</p>
                       <p className="font-semibold text-secondary truncate">{row.productName}</p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {isSeller ? `Buyer: ${row.buyerName}` : `Supplier: ${row.supplierName}`}
+                        {isSeller ? `Buyer: ${row.buyerName}` : `${isFleetEnquiry(row) ? "Dealer" : "Supplier"}: ${row.supplierName}`}
                         {" · "}
-                        {row.quantity} {row.unit}
+                        {quantityLabel(row)}
                         {row.categoryName ? ` · ${row.categoryName}` : ""}
                       </p>
                     </div>
